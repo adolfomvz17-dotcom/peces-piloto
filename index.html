@@ -1,0 +1,761 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d6b5c">
+<title>PECES Piloto Cesar</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: app de una columna para celular, encabezado fijo con selector de plan, barra de navegación inferior */
+:root{
+  --bg:#f3f6f4; --surface:#ffffff; --surface2:#e8efec; --line:#d3ddd9;
+  --fg:#14231f; --muted:#5a6d67; --accent:#0d6b5c; --accent-fg:#ffffff; --accent-soft:#d6ece6;
+  --sun:#c98a12; --sun-soft:#f8ecd2;
+  --ok:#1f8a4c; --warn:#b7791f; --bad:#c0392b; --ok-soft:#dcf1e4; --warn-soft:#fbefd9; --bad-soft:#f8dedb;
+  --font-d:"Sora", "Segoe UI", system-ui, sans-serif; --font-b:"Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --r:14px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0d1614; --surface:#15211e; --surface2:#1c2b27; --line:#2a3b37;
+  --fg:#e5efec; --muted:#93a8a2; --accent:#3fbfa6; --accent-fg:#06221c; --accent-soft:#163a33;
+  --sun:#e7b14a; --sun-soft:#3a2e15;
+  --ok:#4cc483; --warn:#e5ad4f; --bad:#f07a6c; --ok-soft:#173526; --warn-soft:#3a2e15; --bad-soft:#3d1d1a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0d1614; --surface:#15211e; --surface2:#1c2b27; --line:#2a3b37;
+  --fg:#e5efec; --muted:#93a8a2; --accent:#3fbfa6; --accent-fg:#06221c; --accent-soft:#163a33;
+  --sun:#e7b14a; --sun-soft:#3a2e15;
+  --ok:#4cc483; --warn:#e5ad4f; --bad:#f07a6c; --ok-soft:#173526; --warn-soft:#3a2e15; --bad-soft:#3d1d1a; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-b);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:30;background:var(--accent)}
+h1,h2,h3{font-family:var(--font-d);margin:0;text-wrap:balance;letter-spacing:-.01em}
+h2{font-size:1.2rem} h3{font-size:1rem}
+button,input,select{font:inherit;color:inherit}
+.num{font-variant-numeric:tabular-nums}
+.wrap{max-width:760px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--accent);color:var(--accent-fg)}
+header.top .wrap{padding-block:10px;display:flex;flex-direction:column;gap:8px}
+.brand{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.logo{display:flex;align-items:center;gap:8px;font-family:var(--font-d);font-weight:700;font-size:1.25rem;letter-spacing:.04em}
+.logo svg{width:28px;height:28px}
+.farmname{font-size:.78rem;opacity:.85;text-align:right;line-height:1.2}
+.plans{display:flex;gap:4px;background:rgba(0,0,0,.18);padding:3px;border-radius:999px}
+.plans button{flex:1;border:0;background:transparent;color:inherit;padding:6px 8px;border-radius:999px;font-size:.82rem;font-weight:600;cursor:pointer;opacity:.85}
+.plans button[aria-pressed="true"]{background:var(--surface);color:var(--accent);opacity:1}
+.plans .lbl{font-size:.7rem;align-self:center;padding:0 6px;opacity:.8;white-space:nowrap}
+
+main{padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+main .wrap{padding-block:16px;display:flex;flex-direction:column;gap:16px}
+.demo-note{font-size:.78rem;color:var(--muted);background:var(--sun-soft);border-radius:10px;padding:8px 12px}
+.demo-note b{color:var(--fg)}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.card > h2,.card > h3{margin-bottom:10px}
+.sec-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.sec-h small{color:var(--muted)}
+.eyebrow{font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+@media (min-width:620px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.tile .v{font-family:var(--font-d);font-weight:600;font-size:1.35rem;line-height:1.15}
+.tile .u{font-size:.75rem;color:var(--muted);font-weight:500}
+.tile .k{font-size:.74rem;color:var(--muted);margin-top:2px}
+
+.lote{display:flex;flex-direction:column;gap:10px;cursor:pointer;text-align:left;width:100%;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.lote:hover{border-color:var(--accent)}
+.lote:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+.lote-h{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.lote-h .t{font-family:var(--font-d);font-weight:600}
+.lote-h .s{font-size:.8rem;color:var(--muted)}
+.minis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.mini{min-width:0}
+.mini .v{font-weight:600;font-size:.95rem}
+.mini .k{font-size:.68rem;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+.bar{height:6px;border-radius:99px;background:var(--surface2);overflow:hidden}
+.bar > i{display:block;height:100%;background:var(--accent);border-radius:99px}
+
+.pill{display:inline-flex;align-items:center;gap:4px;font-size:.72rem;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.pill.ok{background:var(--ok-soft);color:var(--ok)} .pill.warn{background:var(--warn-soft);color:var(--warn)} .pill.bad{background:var(--bad-soft);color:var(--bad)}
+.pill.sp{background:var(--accent-soft);color:var(--accent)}
+.pill.lock{background:var(--sun-soft);color:var(--sun)}
+
+.alert{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:10px;font-size:.88rem}
+.alert.bad{background:var(--bad-soft)} .alert.warn{background:var(--warn-soft)}
+.alert .dot{width:8px;height:8px;border-radius:50%;margin-top:6px;flex:none}
+.alert.bad .dot{background:var(--bad)} .alert.warn .dot{background:var(--warn)}
+
+.locked{position:relative;border:1px dashed var(--sun);background:var(--sun-soft);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:6px}
+.locked .t{font-weight:600}
+.locked p{margin:0;font-size:.86rem;color:var(--muted)}
+.locked button{align-self:flex-start}
+
+.btn{border:0;border-radius:10px;padding:10px 14px;font-weight:600;cursor:pointer;background:var(--accent);color:var(--accent-fg)}
+.btn.ghost{background:var(--surface2);color:var(--fg)}
+.btn.sun{background:var(--sun);color:#fff}
+.btn.sm{padding:6px 10px;font-size:.82rem}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+
+table{border-collapse:collapse;width:100%;font-size:.85rem}
+th,td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-size:.7rem;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+td.r,th.r{text-align:right}
+.tscroll{overflow-x:auto;margin:0 -4px}
+
+.seg{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.seg button{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:7px 12px;font-size:.84rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+
+form .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:.78rem;color:var(--muted);font-weight:600;min-width:0}
+label.f.full{grid-column:1/-1}
+label.f input,label.f select{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px;font-size:1rem;color:var(--fg);font-weight:500;width:100%}
+.hint{font-size:.8rem;color:var(--muted)}
+.calc{background:var(--accent-soft);border-radius:10px;padding:10px 12px;font-size:.88rem}
+
+.chart svg{width:100%;height:auto;display:block}
+.legend{display:flex;gap:12px;font-size:.75rem;color:var(--muted);flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:3px;border-radius:2px;vertical-align:middle;margin-right:4px}
+
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:.88rem}
+.kv dt{color:var(--muted)} .kv dd{margin:0;font-weight:500;text-align:right}
+
+.plancards{display:grid;gap:12px}
+@media (min-width:620px){.plancards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.plan{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:8px}
+.plan.cur{border:2px solid var(--accent)}
+.plan .price{font-family:var(--font-d);font-size:1.4rem;font-weight:700}
+.plan .price small{font-size:.75rem;color:var(--muted);font-weight:500}
+.plan ul{margin:0;padding-left:18px;font-size:.86rem;display:flex;flex-direction:column;gap:4px}
+
+.hbars{display:flex;flex-direction:column;gap:8px}
+.hbar{display:grid;grid-template-columns:8.6em minmax(0,1fr) 54px;gap:8px;align-items:center;font-size:.82rem;line-height:1.2}
+.hbar > span:first-child{min-width:0;overflow-wrap:anywhere}
+.hbar .b{height:14px;background:var(--surface2);border-radius:4px;overflow:hidden}
+.hbar .b i{display:block;height:100%;background:var(--accent)}
+
+nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--surface);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+nav.bottom .in{max-width:760px;margin:0 auto;display:grid;grid-template-columns:repeat(5,1fr)}
+nav.bottom a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px 10px;color:var(--muted);text-decoration:none;font-size:.7rem;font-weight:600}
+nav.bottom a svg{width:22px;height:22px}
+nav.bottom a[aria-current="page"]{color:var(--accent)}
+nav.bottom a.reg span.ic{background:var(--accent);color:var(--accent-fg);border-radius:12px;padding:4px 12px;display:flex}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(92px + env(safe-area-inset-bottom,0px));background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:.88rem;z-index:40;max-width:calc(100% - 32px)}
+.back{background:none;border:0;color:var(--accent);font-weight:600;cursor:pointer;padding:0;align-self:flex-start}
+.muted{color:var(--muted)}
+p{margin:0}
+.stack{display:flex;flex-direction:column;gap:10px}
+.consent{display:flex;gap:10px;align-items:flex-start;font-size:.86rem}
+.consent input{width:20px;height:20px;margin-top:2px;flex:none;accent-color:var(--accent)}
+pre.out{white-space:pre-wrap;font-size:.75rem;background:var(--surface2);border-radius:10px;padding:10px;max-height:220px;overflow:auto;margin:0}
+@media (prefers-reduced-motion:no-preference){.card,.lote,.tile{transition:border-color .15s}}
+html{padding-top:env(safe-area-inset-top);} body{margin:0}
+/* ---- añadidos de la versión real ---- */
+.auth{max-width:420px;margin:24px auto;display:flex;flex-direction:column;gap:14px}
+.auth .card{display:flex;flex-direction:column;gap:12px}
+.err{background:var(--bad-soft);color:var(--bad);border-radius:10px;padding:8px 12px;font-size:.86rem}
+.okmsg{background:var(--ok-soft);color:var(--ok);border-radius:10px;padding:8px 12px;font-size:.86rem}
+.role{font-size:.72rem;background:rgba(0,0,0,.2);padding:2px 8px;border-radius:99px;font-weight:600}
+.empty{text-align:center;padding:22px 14px;display:flex;flex-direction:column;gap:10px;align-items:center}
+.empty p{color:var(--muted);max-width:34ch}
+.btn.full{width:100%}
+a.btn{text-decoration:none;display:inline-block;text-align:center}
+.btn.danger{background:var(--bad-soft);color:var(--bad)}
+.btn[disabled]{opacity:.6;cursor:wait}
+.del{background:none;border:0;color:var(--muted);cursor:pointer;font-size:.8rem;padding:2px 4px}
+.del.sure{color:var(--bad);font-weight:600}
+label.f textarea{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:10px;font-size:1rem;color:var(--fg);width:100%;min-height:70px;font:inherit}
+.readonly{font-size:.78rem;background:var(--accent-soft);color:var(--accent);border-radius:10px;padding:8px 12px}
+nav.bottom .in.n4{grid-template-columns:repeat(4,1fr)}
+nav.bottom .in.n2{grid-template-columns:repeat(2,1fr)}
+.loading{padding:40px 0;text-align:center;color:var(--muted)}
+</style>
+</head><body>
+
+<header class="top">
+  <div class="wrap">
+    <div class="brand">
+      <div class="logo">
+        <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M3 16c4-6 10-8 15-6 2 .8 4 2.2 5.5 4L29 10v12l-5.5-4c-1.5 1.8-3.5 3.2-5.5 4-5 2-11 0-15-6Z" opacity=".95"/><circle cx="10" cy="15" r="1.6" fill="var(--accent)"/></svg>
+        PECES
+      </div>
+      <div class="farmname" id="farmname"></div>
+    </div>
+  </div>
+</header>
+
+<main><div class="wrap" id="view"><div class="loading">Cargando…</div></div></main>
+
+<nav class="bottom" id="nav" aria-label="Secciones" hidden><div class="in" id="navin"></div></nav>
+<div class="toast" id="toast" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+(function(){
+"use strict";
+// ---------- configuración ----------
+const SUPABASE_URL = "https://vqsvpbpxyezrflgsuxby.supabase.co";
+const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZxc3ZwYnB4eWV6cmZsZ3N1eGJ5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ2OTQwNjgsImV4cCI6MjExMDI3MDA2OH0.Id7S3eKxXjKyAebZ4DJdjAXmZm3Zy1t_wGds0eQLo4s";
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+// ---------- utilidades ----------
+const $ = s => document.querySelector(s);
+const view = $("#view");
+const num = v => { const n = parseFloat(String(v).replace(",", ".")); return isFinite(n) ? n : null; };
+const fmt = (n,d=0) => n==null||!isFinite(n) ? "–" : Number(n).toLocaleString("es-CO",{minimumFractionDigits:d,maximumFractionDigits:d});
+const cop = n => "$" + fmt(Math.round(n||0));
+const DAY = 86400000;
+const hoyISO = () => { const d = new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
+const dias = (a,b) => Math.max(0, Math.round((new Date(b+"T00:00:00") - new Date(a+"T00:00:00"))/DAY));
+const fdate = s => s ? new Date(s+"T00:00:00").toLocaleDateString("es-CO",{day:"numeric",month:"short"}) : "–";
+const fdateL = s => s ? new Date(s+"T00:00:00").toLocaleDateString("es-CO",{day:"numeric",month:"short",year:"numeric"}) : "–";
+const esc = s => s==null ? "" : String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const sum = (a,f) => a.reduce((s,x)=>s+(Number(f(x))||0),0);
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.hidden=false; clearTimeout(toast._t); toast._t=setTimeout(()=>t.hidden=true,2800); }
+function errText(e){
+  const m = (e && (e.message||e.error_description)) || String(e);
+  if (/Invalid login/i.test(m)) return "Correo o contraseña incorrectos.";
+  if (/Email not confirmed/i.test(m)) return "Su cuenta todavía no está activada. Confirme desde el correo que le llegó o avísele a Adolfo.";
+  if (/already registered/i.test(m)) return "Ese correo ya tiene cuenta. Use Entrar.";
+  if (/Password should be/i.test(m)) return "La contraseña debe tener al menos 6 caracteres.";
+  if (/row-level security|permission denied/i.test(m)) return "No tiene permiso para hacer esto.";
+  if (/Failed to fetch|NetworkError/i.test(m)) return "No hay conexión a internet. Intente de nuevo cuando tenga señal.";
+  return m;
+}
+
+const ESPECIES = ["Tilapia roja","Tilapia nilótica","Cachama blanca","Cachama negra","Híbrido (cachamoto)","Bocachico","Trucha arcoíris","Otra"];
+const CAT_COSTO = ["Alevinos","Alimento","Mano de obra","Energía","Medicamentos y cal","Transporte","Mantenimiento","Otros"];
+const SISTEMAS = ["Estanque en tierra","Geomembrana","Tanque","Jaula","Biofloc","RAS (recirculación)"];
+
+// ---------- estado ----------
+const S = { user:null, perfil:null, granjas:[], estanques:[], lotes:[], alim:[], bio:[], mort:[], agua:[], cos:[], costos:[], ventas:[], granjaSel:null };
+const esAunap = () => S.perfil && (S.perfil.rol==="aunap" || S.perfil.rol==="admin");
+const miGranja = () => S.granjas.find(g=>g.owner===S.user.id) || null;
+
+async function q(p){ const { data, error } = await p; if (error) throw error; return data; }
+
+async function cargarTodo(){
+  S.perfil = (await q(sb.from("perfiles").select("*").eq("id", S.user.id)))[0] || {rol:"productor", nombre:""};
+  const [g,e,l] = await Promise.all([
+    q(sb.from("granjas").select("*").order("nombre")),
+    q(sb.from("estanques").select("*").order("nombre")),
+    q(sb.from("lotes").select("*").order("fecha_siembra",{ascending:false}))
+  ]);
+  S.granjas=g; S.estanques=e; S.lotes=l;
+  const ids = l.map(x=>x.id);
+  if (ids.length){
+    const [a,b,m,w,c] = await Promise.all(["alimentaciones","biometrias","mortalidades","calidad_agua","cosechas"].map(t=>q(sb.from(t).select("*").in("lote_id", ids).order("fecha",{ascending:false}).order("creado",{ascending:false}))));
+    S.alim=a; S.bio=b; S.mort=m; S.agua=w; S.cos=c;
+  } else { S.alim=S.bio=S.mort=S.agua=S.cos=[]; }
+  if (!esAunap()){
+    const [co,ve] = await Promise.all([
+      q(sb.from("costos").select("*").order("fecha",{ascending:false})),
+      q(sb.from("ventas").select("*").order("fecha",{ascending:false}))
+    ]);
+    S.costos=co; S.ventas=ve;
+  } else { S.costos=[]; S.ventas=[]; }
+}
+
+// ---------- indicadores del lote ----------
+function kpi(l){
+  const fin = l.estado==="cosechado" && l.fecha_cierre ? l.fecha_cierre : hoyISO();
+  const d = dias(l.fecha_siembra, fin) || 0;
+  const bios = S.bio.filter(x=>x.lote_id===l.id);
+  const ult = bios[0];
+  const peso = ult ? Number(ult.peso_prom_g) : Number(l.peso_inicial_g);
+  const muertos = sum(S.mort.filter(x=>x.lote_id===l.id), x=>x.cantidad);
+  const cos = S.cos.filter(x=>x.lote_id===l.id);
+  const cosN = sum(cos, x=>x.n_peces), cosKg = sum(cos, x=>x.kg);
+  const vivos = l.estado==="cosechado" ? 0 : Math.max(0, l.cantidad_sembrada - muertos - cosN);
+  const biomasa = vivos*peso/1000;
+  const alim = sum(S.alim.filter(x=>x.lote_id===l.id), x=>x.kg);
+  const ganancia = biomasa + cosKg - l.cantidad_sembrada*Number(l.peso_inicial_g)/1000;
+  const fca = ganancia>0 && alim>0 ? alim/ganancia : null;
+  const superv = (l.cantidad_sembrada - muertos)/l.cantidad_sembrada*100;
+  const gdp = d>0 && ult ? (peso - Number(l.peso_inicial_g))/d : null;
+  const est = S.estanques.find(e=>e.id===l.estanque_id);
+  const dens = est && est.area_m2 ? vivos/Number(est.area_m2) : null;
+  const agua = S.agua.find(x=>x.lote_id===l.id);
+  const alertas = [];
+  if (agua){
+    if (agua.oxigeno_mgl!=null && agua.oxigeno_mgl<3) alertas.push(["bad",`Oxígeno muy bajo (${fmt(agua.oxigeno_mgl,1)} mg/L) el ${fdate(agua.fecha)}. Revise aireación y recambio.`]);
+    else if (agua.oxigeno_mgl!=null && agua.oxigeno_mgl<4) alertas.push(["warn",`Oxígeno bajo (${fmt(agua.oxigeno_mgl,1)} mg/L). Vigile en la madrugada.`]);
+    if (agua.ph!=null && (agua.ph<6.5 || agua.ph>9)) alertas.push(["warn",`pH fuera de rango (${fmt(agua.ph,1)}).`]);
+    if (agua.amonio_mgl!=null && agua.amonio_mgl>1) alertas.push(["warn",`Amonio alto (${fmt(agua.amonio_mgl,2)} mg/L). Considere bajar la comida.`]);
+  }
+  if (l.estado==="activo"){
+    const hace7 = new Date(Date.now()-7*DAY).toISOString().slice(0,10);
+    const m7 = sum(S.mort.filter(x=>x.lote_id===l.id && x.fecha>=hace7), x=>x.cantidad);
+    if (vivos>0 && m7/(vivos+m7) > 0.01) alertas.push(["bad",`${fmt(m7)} peces muertos en la última semana (más del 1 %).`]);
+    const fb = ult ? ult.fecha : l.fecha_siembra;
+    if (dias(fb, hoyISO()) > 20) alertas.push(["warn",`Hace ${dias(fb, hoyISO())} días que no se pesan peces. Haga una biometría.`]);
+  }
+  return {d, peso, muertos, cosN, cosKg, vivos, biomasa, alim, fca, superv, gdp, dens, est, alertas, nBio:bios.length};
+}
+const nombreLote = l => { const e=S.estanques.find(x=>x.id===l.estanque_id); return `${e?esc(e.nombre)+" · ":""}Lote ${esc(l.codigo)} · ${esc(l.especie)}`; };
+
+// ---------- navegación ----------
+const NAV_PROD = [["inicio","Inicio",'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'],
+  ["lotes","Lotes",'<ellipse cx="12" cy="12" rx="9" ry="5"/><path d="M7 12c1.5-1.5 3.5-2 5-1"/>'],
+  ["registrar","Registrar",'<path d="M12 5v14M5 12h14"/>'],
+  ["cuentas","Cuentas",'<rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/>'],
+  ["granja","Mi granja",'<path d="M4 20V9l8-5 8 5v11"/><path d="M9 20v-6h6v6"/>']];
+const NAV_AUNAP = [["resumen","Resumen",'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'],
+  ["granjas","Granjas",'<path d="M4 20V9l8-5 8 5v11"/><path d="M9 20v-6h6v6"/>']];
+function pintarNav(cur){
+  const items = esAunap()? NAV_AUNAP : NAV_PROD;
+  $("#navin").className = "in " + (items.length===2?"n2":"");
+  $("#navin").innerHTML = items.map(([v,t,ic])=>`<a href="#${v}" data-v="${v}" class="${v==="registrar"?"reg":""}" ${v===cur?'aria-current="page"':""}>${v==="registrar"?`<span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">${ic}</svg></span>`:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${ic}</svg>`}${t}</a>`).join("");
+  $("#nav").hidden = false;
+}
+
+function route(){
+  if (!S.user){ $("#nav").hidden=true; $("#farmname").innerHTML=""; return vLogin(); }
+  const h = (location.hash||"").slice(1);
+  const [v, id] = h.split("-").length>1 ? [h.slice(0,h.indexOf("-")), h.slice(h.indexOf("-")+1)] : [h, null];
+  const g = miGranja();
+  $("#farmname").innerHTML = `${esc(esAunap()? (S.perfil.rol==="admin"?"Administrador":"AUNAP · solo lectura") : (g?g.nombre:""))}<br><span class="role">${esc(S.perfil.nombre||S.user.email)}</span>`;
+  window.scrollTo(0,0);
+  if (esAunap()){
+    pintarNav(v==="granja"||v==="lote"? "granjas" : (v||"resumen"));
+    if (v==="granja" && id) return vAGranja(id);
+    if (v==="lote" && id) return vLote(id, true);
+    if (v==="granjas") return vAGranjas();
+    if (v==="cuenta") return vCuenta();
+    return vAResumen();
+  }
+  if (!g){ pintarNav("granja"); return vCrearGranja(); }
+  pintarNav(v==="lote"?"lotes":(v||"inicio"));
+  if (v==="lote" && id) return vLote(id, false);
+  if (v==="lotes") return vLotes();
+  if (v==="nuevolote") return vNuevoLote();
+  if (v==="registrar") return vRegistrar(id);
+  if (v==="cuentas") return vCuentas();
+  if (v==="granja") return vGranja();
+  if (v==="cuenta") return vCuenta();
+  return vInicio();
+}
+window.addEventListener("hashchange", route);
+const go = h => { if (location.hash==="#"+h) route(); else location.hash = h; };
+
+// ---------- acceso ----------
+function vLogin(modo){
+  modo = modo||"entrar";
+  view.innerHTML = `<div class="auth">
+    <div class="stack"><h2>${modo==="entrar"?"Entrar a PECES":"Crear mi cuenta"}</h2>
+    <p class="muted">Registro de producción para piscicultores. Versión de prueba del piloto en el Cesar.</p></div>
+    <form class="card" id="fauth" novalidate>
+      ${modo==="crear"?`<label class="f">Nombre completo<input id="a-nombre" autocomplete="name" required></label>`:""}
+      <label class="f">Correo<input id="a-email" type="email" autocomplete="email" inputmode="email" required></label>
+      <label class="f">Contraseña<input id="a-pass" type="password" autocomplete="${modo==="crear"?"new-password":"current-password"}" minlength="6" required></label>
+      <div id="a-msg"></div>
+      <button class="btn full" id="a-btn">${modo==="entrar"?"Entrar":"Crear cuenta"}</button>
+    </form>
+    <button class="back" id="a-sw" style="align-self:center">${modo==="entrar"?"¿No tiene cuenta? Créela aquí":"Ya tengo cuenta. Entrar"}</button>
+    <p class="hint" style="text-align:center">¿Olvidó la contraseña? Escríbale a Adolfo y él se la restablece.</p>
+  </div>`;
+  $("#a-sw").onclick = ()=>vLogin(modo==="entrar"?"crear":"entrar");
+  $("#fauth").onsubmit = async ev=>{
+    ev.preventDefault();
+    const email=$("#a-email").value.trim(), pass=$("#a-pass").value, msg=$("#a-msg"), b=$("#a-btn");
+    msg.innerHTML=""; if(!email||pass.length<6){ msg.innerHTML=`<div class="err">Escriba su correo y una contraseña de al menos 6 caracteres.</div>`; return; }
+    b.disabled=true;
+    try{
+      if (modo==="entrar"){
+        const { error } = await sb.auth.signInWithPassword({email, password:pass}); if (error) throw error;
+      } else {
+        const nombre=$("#a-nombre").value.trim(); if(!nombre){ throw new Error("Escriba su nombre."); }
+        const { data, error } = await sb.auth.signUp({email, password:pass, options:{data:{nombre}, emailRedirectTo: location.origin+location.pathname}});
+        if (error) throw error;
+        if (!data.session){ msg.innerHTML=`<div class="okmsg">Cuenta creada. Le llegó un correo para confirmarla; ábralo y luego entre aquí. Si no le llega, avísele a Adolfo.</div>`; b.disabled=false; return; }
+      }
+    }catch(e){ msg.innerHTML=`<div class="err">${esc(errText(e))}</div>`; b.disabled=false; }
+  };
+}
+
+function vCuenta(){
+  view.innerHTML = `<button class="back" onclick="history.back()">← Volver</button>
+  <div class="card stack"><h2>Mi cuenta</h2>
+    <dl class="kv"><dt>Nombre</dt><dd>${esc(S.perfil.nombre)}</dd><dt>Correo</dt><dd>${esc(S.user.email)}</dd><dt>Tipo de usuario</dt><dd>${S.perfil.rol==="aunap"?"Funcionario AUNAP":S.perfil.rol==="admin"?"Administrador":"Productor"}</dd></dl>
+  </div>
+  <form class="card stack" id="fpass"><h3>Cambiar contraseña</h3>
+    <label class="f">Nueva contraseña<input id="c-pass" type="password" minlength="6" autocomplete="new-password"></label>
+    <button class="btn">Guardar contraseña</button></form>
+  <button class="btn ghost" id="salir">Salir de la app</button>`;
+  $("#fpass").onsubmit = async ev=>{ ev.preventDefault(); const p=$("#c-pass").value; if(p.length<6) return toast("Mínimo 6 caracteres");
+    const { error } = await sb.auth.updateUser({password:p}); toast(error? errText(error) : "Contraseña cambiada"); };
+  $("#salir").onclick = async ()=>{ await sb.auth.signOut(); };
+}
+
+// ---------- productor: granja ----------
+function vCrearGranja(){
+  view.innerHTML = `<div class="stack"><h2>Bienvenido${S.perfil.nombre?", "+esc(S.perfil.nombre.split(" ")[0]):""}</h2><p class="muted">Primero cuéntenos de su granja. Solo toma un minuto.</p></div>
+  <form class="card" id="fg"><div class="grid">
+    <label class="f full">Nombre de la granja<input id="g-nombre" required placeholder="Ej: Piscícola La Esperanza"></label>
+    <label class="f">Municipio<input id="g-mun" required value="Valledupar"></label>
+    <label class="f">Departamento<input id="g-dep" value="Cesar"></label>
+    <label class="f full">Vereda o corregimiento<input id="g-ver"></label>
+    <label class="f">Sistema<select id="g-sis">${SISTEMAS.map(s=>`<option>${s}</option>`).join("")}</select></label>
+    <label class="f">Fuente de agua<select id="g-agua"><option>Río o quebrada</option><option>Pozo</option><option>Reservorio</option><option>Acueducto</option><option>Lluvia</option></select></label>
+    <label class="f full">Número de permiso de cultivo AUNAP (si tiene)<input id="g-perm"></label>
+  </div><div id="g-msg"></div><button class="btn full" style="margin-top:12px">Guardar mi granja</button></form>
+  <p class="hint">¿Es funcionario de la AUNAP? Avísele a Adolfo para que active su acceso de consulta.</p>
+  <button class="back" onclick="location.hash='cuenta'">Mi cuenta / salir</button>`;
+  $("#fg").onsubmit = async ev=>{ ev.preventDefault();
+    const nombre=$("#g-nombre").value.trim(), municipio=$("#g-mun").value.trim();
+    if(!nombre||!municipio){ $("#g-msg").innerHTML=`<div class="err">Falta el nombre o el municipio.</div>`; return; }
+    try{ await q(sb.from("granjas").insert({nombre, municipio, departamento:$("#g-dep").value.trim()||"Cesar", vereda:$("#g-ver").value.trim()||null, sistema:$("#g-sis").value, fuente_agua:$("#g-agua").value, permiso_aunap:$("#g-perm").value.trim()||null}));
+      await cargarTodo(); toast("Granja guardada. Ahora agregue sus estanques."); go("granja");
+    }catch(e){ $("#g-msg").innerHTML=`<div class="err">${esc(errText(e))}</div>`; }
+  };
+}
+
+function vGranja(){
+  const g = miGranja(); const ests = S.estanques.filter(e=>e.granja_id===g.id);
+  view.innerHTML = `<div class="sec-h"><h2>${esc(g.nombre)}</h2><button class="back" onclick="location.hash='cuenta'">Mi cuenta</button></div>
+  <div class="card"><dl class="kv"><dt>Ubicación</dt><dd>${esc([g.vereda,g.municipio,g.departamento].filter(Boolean).join(", "))}</dd><dt>Sistema</dt><dd>${esc(g.sistema||"–")}</dd><dt>Agua</dt><dd>${esc(g.fuente_agua||"–")}</dd><dt>Permiso AUNAP</dt><dd>${esc(g.permiso_aunap||"No registrado")}</dd></dl></div>
+
+  <div class="card stack"><h3>Datos para la AUNAP</h3>
+    <label class="consent"><input type="checkbox" id="g-cons" ${g.consentimiento_aunap?"checked":""}>
+      <span>Autorizo que el funcionario de la AUNAP vea mis datos de producción (lotes, siembra, alimento, pesajes, mortalidad, agua y cosecha) para fines estadísticos y de apoyo técnico, según la Ley 1581 de 2012. <b>No verá mis costos ni mis ventas.</b> Puedo quitar este permiso cuando quiera.</span></label>
+    <p class="hint">${g.consentimiento_aunap?`Autorizado desde el ${fdateL((g.consentimiento_fecha||"").slice(0,10))}.`:"Hoy la AUNAP no ve ningún dato de su granja."}</p>
+  </div>
+
+  <div class="card stack"><div class="sec-h"><h3>Estanques</h3><small>${ests.length}</small></div>
+    ${ests.length? `<div class="tscroll"><table><thead><tr><th>Nombre</th><th>Tipo</th><th class="r">Área m²</th><th></th></tr></thead><tbody>${ests.map(e=>`<tr><td>${esc(e.nombre)}</td><td>${esc(e.tipo||"")}</td><td class="r num">${fmt(e.area_m2)}</td><td class="r"><button class="del" data-del="estanques:${e.id}">Borrar</button></td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">Aún no tiene estanques. Agregue el primero.</p>`}
+    <form id="fe" class="stack"><div class="grid">
+      <label class="f">Nombre<input id="e-nombre" placeholder="Estanque 1"></label>
+      <label class="f">Área (m²)<input id="e-area" inputmode="decimal" placeholder="500"></label>
+      <label class="f">Tipo<select id="e-tipo">${SISTEMAS.map(s=>`<option ${s===g.sistema?"selected":""}>${s}</option>`).join("")}</select></label>
+      <label class="f">Profundidad (m)<input id="e-prof" inputmode="decimal" placeholder="1,2"></label>
+    </div><button class="btn">Agregar estanque</button></form>
+  </div>`;
+  $("#g-cons").onchange = async ev=>{
+    const val = ev.target.checked;
+    try{ await q(sb.from("granjas").update({consentimiento_aunap:val}).eq("id", g.id)); await cargarTodo(); toast(val?"Listo, la AUNAP ya puede ver sus datos de producción":"Permiso quitado. La AUNAP ya no ve sus datos"); vGranja(); }
+    catch(e){ ev.target.checked=!val; toast(errText(e)); }
+  };
+  $("#fe").onsubmit = async ev=>{ ev.preventDefault();
+    const nombre=$("#e-nombre").value.trim(), area=num($("#e-area").value);
+    if(!nombre||!area) return toast("Escriba el nombre y el área del estanque");
+    try{ await q(sb.from("estanques").insert({granja_id:g.id, nombre, area_m2:area, tipo:$("#e-tipo").value, profundidad_m:num($("#e-prof").value)})); await cargarTodo(); toast("Estanque agregado"); vGranja(); }
+    catch(e){ toast(errText(e)); }
+  };
+  wireDel(vGranja);
+}
+
+// borrar con confirmación en la misma pantalla
+function wireDel(again){
+  view.querySelectorAll("[data-del]").forEach(b=>b.onclick = async ()=>{
+    if (!b.classList.contains("sure")){ b.classList.add("sure"); b.textContent="¿Seguro? Toque otra vez"; setTimeout(()=>{ if(b.isConnected){ b.classList.remove("sure"); b.textContent="Borrar"; } },4000); return; }
+    const [t,id] = b.dataset.del.split(":");
+    try{ await q(sb.from(t).delete().eq("id", id)); await cargarTodo(); toast("Borrado"); again(); }catch(e){ toast(errText(e)); }
+  });
+}
+
+// ---------- productor: inicio y lotes ----------
+function tarjetaLote(l, ro){
+  const k = kpi(l);
+  return `<a class="lote" href="#lote-${l.id}" style="text-decoration:none;color:inherit">
+    <div class="lote-h"><div><div class="t">${nombreLote(l)}</div><div class="s">Sembrado ${fdateL(l.fecha_siembra)} · día ${k.d}</div></div>
+    ${l.estado==="cosechado"?'<span class="pill sp">Cosechado</span>':k.alertas.some(a=>a[0]==="bad")?'<span class="pill bad">Atención</span>':k.alertas.length?'<span class="pill warn">Revisar</span>':'<span class="pill ok">Bien</span>'}</div>
+    <div class="minis">
+      <div class="mini"><div class="v num">${fmt(k.peso)} g</div><div class="k">Peso prom.</div></div>
+      <div class="mini"><div class="v num">${fmt(l.estado==="cosechado"?k.cosKg:k.biomasa)}</div><div class="k">${l.estado==="cosechado"?"Kg cosech.":"Kg en agua"}</div></div>
+      <div class="mini"><div class="v num">${fmt(k.superv,1)}%</div><div class="k">Sobreviv.</div></div>
+      <div class="mini"><div class="v num">${k.fca?fmt(k.fca,2):"–"}</div><div class="k">FCA</div></div>
+    </div></a>`;
+}
+
+function vInicio(){
+  const g = miGranja(); const act = S.lotes.filter(l=>l.granja_id===g.id && l.estado==="activo");
+  const ests = S.estanques.filter(e=>e.granja_id===g.id);
+  const ks = act.map(kpi);
+  const alertas = act.flatMap((l,i)=>ks[i].alertas.map(a=>[a[0], `${nombreLote(l)}: ${esc(a[1])}`]));
+  const hoy = hoyISO();
+  const alimHoy = sum(S.alim.filter(a=>a.fecha===hoy && act.some(l=>l.id===a.lote_id)), a=>a.kg);
+  view.innerHTML = `<div class="stack"><h2>Hola${S.perfil.nombre?", "+esc(S.perfil.nombre.split(" ")[0]):""}</h2>
+    <p class="muted">${new Date().toLocaleDateString("es-CO",{weekday:"long",day:"numeric",month:"long"})}</p></div>
+  ${!ests.length? `<div class="card empty"><h3>Agregue sus estanques</h3><p>Para empezar a registrar, primero cree los estanques de su granja.</p><a class="btn" href="#granja">Ir a Mi granja</a></div>`:
+    !act.length? `<div class="card empty"><h3>Siembre su primer lote</h3><p>Un lote es un grupo de peces sembrados el mismo día en un estanque.</p><a class="btn" href="#nuevolote">Registrar siembra</a></div>`:`
+  <div class="tiles">
+    <div class="tile"><div class="v num">${fmt(sum(ks,k=>k.vivos))}</div><div class="k">Peces vivos (aprox.)</div></div>
+    <div class="tile"><div class="v num">${fmt(sum(ks,k=>k.biomasa))} <span class="u">kg</span></div><div class="k">Kilos en el agua</div></div>
+    <div class="tile"><div class="v num">${fmt(alimHoy,1)} <span class="u">kg</span></div><div class="k">Comida dada hoy</div></div>
+    <div class="tile"><div class="v num">${act.length}</div><div class="k">Lotes activos</div></div>
+  </div>
+  ${alertas.length?`<div class="card stack"><h3>Alertas</h3>${alertas.map(a=>`<div class="alert ${a[0]}"><span class="dot"></span><span>${a[1]}</span></div>`).join("")}</div>`:""}
+  <div class="row"><a class="btn" href="#registrar">+ Registrar algo de hoy</a></div>
+  <div class="sec-h"><h2>Lotes en producción</h2><a class="back" href="#lotes">Ver todos</a></div>
+  <div class="stack">${act.map(l=>tarjetaLote(l)).join("")}</div>`}
+  ${!g.consentimiento_aunap?`<div class="demo-note"><b>AUNAP:</b> todavía no ha autorizado compartir sus datos de producción. Puede hacerlo en <a href="#granja">Mi granja</a>.</div>`:""}`;
+}
+
+function vLotes(){
+  const g = miGranja(); const ls = S.lotes.filter(l=>l.granja_id===g.id);
+  const act = ls.filter(l=>l.estado==="activo"), cer = ls.filter(l=>l.estado!=="activo");
+  view.innerHTML = `<div class="sec-h"><h2>Lotes</h2><a class="btn sm" href="#nuevolote">+ Sembrar lote</a></div>
+  ${act.length? `<div class="stack">${act.map(l=>tarjetaLote(l)).join("")}</div>` : `<div class="card empty"><p>No hay lotes activos.</p><a class="btn" href="#nuevolote">Registrar siembra</a></div>`}
+  ${cer.length? `<h3>Cosechados</h3><div class="stack">${cer.map(l=>tarjetaLote(l)).join("")}</div>`:""}`;
+}
+
+function vNuevoLote(){
+  const g = miGranja(); const ests = S.estanques.filter(e=>e.granja_id===g.id);
+  if (!ests.length){ toast("Primero agregue un estanque"); return go("granja"); }
+  const n = S.lotes.filter(l=>l.granja_id===g.id).length + 1;
+  view.innerHTML = `<button class="back" onclick="history.back()">← Volver</button><h2>Registrar siembra</h2>
+  <form class="card" id="fl"><div class="grid">
+    <label class="f">Código del lote<input id="l-cod" value="L${String(n).padStart(2,"0")}"></label>
+    <label class="f">Fecha de siembra<input id="l-fecha" type="date" value="${hoyISO()}"></label>
+    <label class="f full">Estanque<select id="l-est">${ests.map(e=>`<option value="${e.id}">${esc(e.nombre)} (${fmt(e.area_m2)} m²)</option>`).join("")}</select></label>
+    <label class="f full">Especie<select id="l-esp">${ESPECIES.map(s=>`<option>${s}</option>`).join("")}</select></label>
+    <label class="f">Cantidad de alevinos<input id="l-n" inputmode="numeric" placeholder="5000"></label>
+    <label class="f">Peso promedio (g)<input id="l-p" inputmode="decimal" placeholder="2"></label>
+    <label class="f full">¿De dónde vienen los alevinos?<input id="l-ori" placeholder="Nombre de la estación o proveedor"></label>
+  </div><div class="calc" id="l-calc" style="margin-top:10px">Escriba la cantidad para ver la densidad.</div>
+  <button class="btn full" style="margin-top:12px">Guardar siembra</button></form>`;
+  const calc = ()=>{ const e=ests.find(x=>x.id===$("#l-est").value), nn=num($("#l-n").value); $("#l-calc").textContent = nn&&e? `Densidad: ${fmt(nn/e.area_m2,1)} peces por m²` : "Escriba la cantidad para ver la densidad."; };
+  $("#l-n").oninput=calc; $("#l-est").onchange=calc;
+  $("#fl").onsubmit = async ev=>{ ev.preventDefault();
+    const cantidad=parseInt($("#l-n").value,10), peso=num($("#l-p").value);
+    if(!cantidad||cantidad<1) return toast("Escriba cuántos alevinos sembró");
+    try{ const r = await q(sb.from("lotes").insert({granja_id:g.id, estanque_id:$("#l-est").value, codigo:$("#l-cod").value.trim()||("L"+n), especie:$("#l-esp").value, fecha_siembra:$("#l-fecha").value||hoyISO(), cantidad_sembrada:cantidad, peso_inicial_g:peso||1, origen_semilla:$("#l-ori").value.trim()||null}).select());
+      await cargarTodo(); toast("Siembra guardada"); go("lote-"+r[0].id);
+    }catch(e){ toast(errText(e)); }
+  };
+}
+
+// ---------- detalle del lote (productor y AUNAP) ----------
+function curva(l){
+  const pts = [{f:l.fecha_siembra,p:Number(l.peso_inicial_g)}].concat(S.bio.filter(b=>b.lote_id===l.id).slice().reverse().map(b=>({f:b.fecha,p:Number(b.peso_prom_g)})));
+  if (pts.length<2) return `<p class="muted">La curva aparece cuando registre al menos una biometría.</p>`;
+  const W=320,H=150,L=36,R=10,T=10,B=24;
+  const xs = pts.map(p=>dias(l.fecha_siembra,p.f)), maxX=Math.max(...xs,1), maxY=Math.max(...pts.map(p=>p.p))*1.1;
+  const X=x=>L+(W-L-R)*x/maxX, Y=y=>T+(H-T-B)*(1-y/maxY);
+  const ticks=[0,maxY/2,maxY].map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${L-4}" y="${Y(v)+4}" text-anchor="end" font-size="10" fill="var(--muted)">${fmt(v)}</text>`).join("");
+  const path = pts.map((p,i)=>`${i?"L":"M"}${X(xs[i]).toFixed(1)},${Y(p.p).toFixed(1)}`).join("");
+  const area = path + `L${X(xs[xs.length-1]).toFixed(1)},${Y(0)}L${X(0)},${Y(0)}Z`;
+  return `<div class="chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Curva de crecimiento en gramos por día de cultivo">${ticks}
+    <path d="${area}" fill="var(--accent-soft)"/><path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2"/>
+    ${pts.map((p,i)=>`<circle cx="${X(xs[i])}" cy="${Y(p.p)}" r="${i===pts.length-1?4:2.5}" fill="var(--accent)"/>`).join("")}
+    <text x="${L}" y="${H-6}" font-size="10" fill="var(--muted)">día 0</text><text x="${W-R}" y="${H-6}" text-anchor="end" font-size="10" fill="var(--muted)">día ${maxX}</text></svg>
+    <div class="legend"><span><i style="background:var(--accent)"></i>Peso promedio (g)</span></div></div>`;
+}
+
+function tabla(titulo, rows, cols, tbl, ro){
+  if (!rows.length) return `<div class="card"><h3>${titulo}</h3><p class="muted">Sin registros.</p></div>`;
+  return `<div class="card"><div class="sec-h"><h3>${titulo}</h3><small>${rows.length}</small></div><div class="tscroll"><table><thead><tr><th>Fecha</th>${cols.map(c=>`<th class="${c[2]?"r":""}">${c[0]}</th>`).join("")}${ro?"":"<th></th>"}</tr></thead><tbody>
+  ${rows.slice(0,30).map(r=>`<tr><td>${fdate(r.fecha)}</td>${cols.map(c=>`<td class="${c[2]?"r num":""}">${c[1](r)}</td>`).join("")}${ro?"":`<td class="r"><button class="del" data-del="${tbl}:${r.id}">Borrar</button></td>`}</tr>`).join("")}</tbody></table></div>
+  ${rows.length>30?`<p class="hint">Mostrando los 30 más recientes.</p>`:""}</div>`;
+}
+
+function vLote(id, ro){
+  const l = S.lotes.find(x=>x.id===id); if(!l){ view.innerHTML=`<div class="card empty"><p>No encontramos este lote.</p></div>`; return; }
+  const k = kpi(l); const g = S.granjas.find(x=>x.id===l.granja_id);
+  const of = arr => arr.filter(x=>x.lote_id===l.id);
+  const costosL = ro? [] : S.costos.filter(c=>c.lote_id===l.id), ventasL = ro? [] : S.ventas.filter(v=>v.lote_id===l.id);
+  view.innerHTML = `<button class="back" onclick="history.back()">← Volver</button>
+  <div class="stack"><h2>${nombreLote(l)}</h2><p class="muted">${ro?esc(g?g.nombre+" · "+g.municipio:"")+" · ":""}Sembrado ${fdateL(l.fecha_siembra)} · ${fmt(l.cantidad_sembrada)} alevinos de ${fmt(l.peso_inicial_g,1)} g${l.origen_semilla?" · "+esc(l.origen_semilla):""}</p></div>
+  ${ro?`<div class="readonly">Vista de solo lectura para la AUNAP. Los costos y ventas del productor no se muestran.</div>`:""}
+  <div class="tiles">
+    <div class="tile"><div class="v num">${k.d}</div><div class="k">Días de cultivo</div></div>
+    <div class="tile"><div class="v num">${fmt(k.peso)} <span class="u">g</span></div><div class="k">Peso promedio</div></div>
+    <div class="tile"><div class="v num">${fmt(k.vivos)}</div><div class="k">Peces vivos (aprox.)</div></div>
+    <div class="tile"><div class="v num">${fmt(k.biomasa)} <span class="u">kg</span></div><div class="k">Kilos en el agua</div></div>
+    <div class="tile"><div class="v num">${fmt(k.superv,1)} <span class="u">%</span></div><div class="k">Sobrevivencia</div></div>
+    <div class="tile"><div class="v num">${k.fca?fmt(k.fca,2):"–"}</div><div class="k">Conversión (FCA)</div></div>
+    <div class="tile"><div class="v num">${k.gdp!=null?fmt(k.gdp,2):"–"} <span class="u">g/día</span></div><div class="k">Ganancia diaria</div></div>
+    <div class="tile"><div class="v num">${fmt(k.alim)} <span class="u">kg</span></div><div class="k">Comida total</div></div>
+  </div>
+  ${k.alertas.length?`<div class="card stack"><h3>Alertas</h3>${k.alertas.map(a=>`<div class="alert ${a[0]}"><span class="dot"></span><span>${esc(a[1])}</span></div>`).join("")}</div>`:""}
+  ${!ro && l.estado==="activo"?`<div class="row"><a class="btn" href="#registrar-${l.id}">+ Registrar en este lote</a></div>`:""}
+  <div class="card"><h3>Curva de crecimiento</h3>${curva(l)}</div>
+  ${tabla("Biometrías (pesajes)", of(S.bio), [["Peso g",r=>fmt(r.peso_prom_g,1),1],["Talla cm",r=>fmt(r.talla_cm,1),1],["Muestra",r=>fmt(r.n_muestra),1]], "biometrias", ro)}
+  ${tabla("Alimentación", of(S.alim), [["Kg",r=>fmt(r.kg,1),1],["Alimento",r=>esc(r.alimento||""),0],["Proteína",r=>r.proteina_pct?fmt(r.proteina_pct)+" %":"",1]], "alimentaciones", ro)}
+  ${tabla("Mortalidad", of(S.mort), [["Peces",r=>fmt(r.cantidad),1],["Causa",r=>esc(r.causa||""),0]], "mortalidades", ro)}
+  ${tabla("Calidad del agua", of(S.agua), [["T °C",r=>fmt(r.temperatura_c,1),1],["O₂ mg/L",r=>fmt(r.oxigeno_mgl,1),1],["pH",r=>fmt(r.ph,1),1],["NH₄ mg/L",r=>fmt(r.amonio_mgl,2),1],["NO₂ mg/L",r=>fmt(r.nitritos_mgl,2),1],["Transp. cm",r=>fmt(r.transparencia_cm),1]], "calidad_agua", ro)}
+  ${tabla("Cosecha", of(S.cos), [["Kg",r=>fmt(r.kg,1),1],["Peces",r=>fmt(r.n_peces),1],["Destino",r=>esc(r.destino||""),0]], "cosechas", ro)}
+  ${ro?"":`<div class="card stack"><h3>Plata de este lote</h3><p class="hint">Solo usted ve esta parte.</p>
+    <dl class="kv"><dt>Costos</dt><dd class="num">${cop(sum(costosL,c=>c.valor_cop))}</dd><dt>Ventas</dt><dd class="num">${cop(sum(ventasL,v=>v.kg*v.precio_kg_cop))}</dd>
+    <dt>Costo por kg producido</dt><dd class="num">${(k.biomasa+k.cosKg)>0&&costosL.length?cop(sum(costosL,c=>c.valor_cop)/(k.biomasa+k.cosKg)):"–"}</dd></dl></div>
+  ${l.estado==="cosechado"?`<button class="btn ghost" id="reabrir">Volver a abrir el lote</button>`:""}
+  <button class="del" data-del="lotes:${l.id}" style="align-self:flex-start">Borrar este lote y todos sus registros</button>`}`;
+  if (!ro){ wireDel(()=>{ if (S.lotes.some(x=>x.id===id)) vLote(id,false); else go("lotes"); });
+    const rb=$("#reabrir"); if(rb) rb.onclick=async()=>{ try{ await q(sb.from("lotes").update({estado:"activo",fecha_cierre:null}).eq("id",l.id)); await cargarTodo(); vLote(id,false);}catch(e){toast(errText(e));} }; }
+}
+
+// ---------- registrar ----------
+const TIPOS = [["alim","Comida"],["bio","Pesaje"],["mort","Muertos"],["agua","Agua"],["cos","Cosecha"]];
+let regTipo = "alim";
+function vRegistrar(loteId){
+  const g = miGranja(); const act = S.lotes.filter(l=>l.granja_id===g.id && l.estado==="activo");
+  if (!act.length){ view.innerHTML = `<div class="card empty"><h3>No hay lotes activos</h3><p>Para registrar comida, pesajes o cosecha primero siembre un lote.</p><a class="btn" href="#nuevolote">Registrar siembra</a></div>`; return; }
+  const sel = act.some(l=>l.id===loteId) ? loteId : (vRegistrar._last && act.some(l=>l.id===vRegistrar._last) ? vRegistrar._last : act[0].id);
+  const campos = {
+    alim:`<label class="f">Kilos de comida<input id="r-kg" inputmode="decimal" placeholder="12,5"></label>
+          <label class="f">Proteína (%)<input id="r-prot" inputmode="numeric" placeholder="32"></label>
+          <label class="f full">Marca o tipo de alimento<input id="r-ali" placeholder="Ej: Mojarra 32 % extruido"></label>`,
+    bio:`<label class="f">Peso promedio (g)<input id="r-peso" inputmode="decimal" placeholder="180"></label>
+         <label class="f">Peces pesados<input id="r-nm" inputmode="numeric" placeholder="30"></label>
+         <label class="f">Talla promedio (cm)<input id="r-talla" inputmode="decimal"></label>
+         <p class="hint full" style="grid-column:1/-1">Truco: pese un grupo de peces juntos y divida por cuántos son.</p>`,
+    mort:`<label class="f">Peces muertos<input id="r-cant" inputmode="numeric" placeholder="5"></label>
+          <label class="f">Causa probable<select id="r-causa"><option>No sabe</option><option>Falta de oxígeno</option><option>Enfermedad</option><option>Manejo o transporte</option><option>Depredadores (aves, nutrias)</option><option>Robo</option><option>Otra</option></select></label>`,
+    agua:`<label class="f">Temperatura (°C)<input id="r-t" inputmode="decimal"></label>
+          <label class="f">Oxígeno (mg/L)<input id="r-o2" inputmode="decimal"></label>
+          <label class="f">pH<input id="r-ph" inputmode="decimal"></label>
+          <label class="f">Amonio (mg/L)<input id="r-nh" inputmode="decimal"></label>
+          <label class="f">Nitritos (mg/L)<input id="r-no2" inputmode="decimal"></label>
+          <label class="f">Transparencia (cm)<input id="r-tr" inputmode="decimal"></label>
+          <p class="hint" style="grid-column:1/-1">Llene solo lo que midió.</p>`,
+    cos:`<label class="f">Kilos cosechados<input id="r-ckg" inputmode="decimal"></label>
+         <label class="f">Número de peces<input id="r-cn" inputmode="numeric"></label>
+         <label class="f full">Destino<select id="r-dest"><option>Venta en granja</option><option>Plaza de mercado</option><option>Intermediario</option><option>Restaurante</option><option>Consumo familiar</option><option>Otro</option></select></label>
+         <label class="f">Precio por kilo (opcional, solo usted lo ve)<input id="r-precio" inputmode="numeric"></label>
+         <label class="consent full" style="grid-column:1/-1;align-self:end"><input type="checkbox" id="r-final"><span>Es la cosecha final: cerrar el lote</span></label>`
+  };
+  view.innerHTML = `<h2>Registrar</h2>
+  <div class="seg" role="group" aria-label="Qué va a registrar">${TIPOS.map(([t,n])=>`<button type="button" data-t="${t}" aria-pressed="${t===regTipo}">${n}</button>`).join("")}</div>
+  <form class="card" id="fr"><div class="grid">
+    <label class="f full">Lote<select id="r-lote">${act.map(l=>`<option value="${l.id}" ${l.id===sel?"selected":""}>${nombreLote(l)}</option>`).join("")}</select></label>
+    <label class="f full">Fecha<input id="r-fecha" type="date" value="${hoyISO()}" max="${hoyISO()}"></label>
+    ${campos[regTipo]}
+  </div><button class="btn full" id="r-btn" style="margin-top:12px">Guardar</button></form>
+  <p class="hint">Todo lo que guarda queda en la nube. Si no tiene señal, espere a tenerla antes de guardar.</p>`;
+  view.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{ regTipo=b.dataset.t; vRegistrar._last=$("#r-lote").value; vRegistrar(); });
+  $("#fr").onsubmit = async ev=>{ ev.preventDefault();
+    const lote_id=$("#r-lote").value, fecha=$("#r-fecha").value||hoyISO(); vRegistrar._last=lote_id;
+    const l = S.lotes.find(x=>x.id===lote_id);
+    let t, row;
+    if (regTipo==="alim"){ const kg=num($("#r-kg").value); if(kg==null) return toast("Escriba los kilos de comida"); t="alimentaciones"; row={kg, proteina_pct:num($("#r-prot").value), alimento:$("#r-ali").value.trim()||null}; }
+    if (regTipo==="bio"){ const p=num($("#r-peso").value); if(!p) return toast("Escriba el peso promedio"); t="biometrias"; row={peso_prom_g:p, n_muestra:parseInt($("#r-nm").value,10)||null, talla_cm:num($("#r-talla").value)}; }
+    if (regTipo==="mort"){ const c=parseInt($("#r-cant").value,10); if(!(c>=0)) return toast("Escriba cuántos peces murieron"); t="mortalidades"; row={cantidad:c, causa:$("#r-causa").value}; }
+    if (regTipo==="agua"){ row={temperatura_c:num($("#r-t").value), oxigeno_mgl:num($("#r-o2").value), ph:num($("#r-ph").value), amonio_mgl:num($("#r-nh").value), nitritos_mgl:num($("#r-no2").value), transparencia_cm:num($("#r-tr").value)}; if(Object.values(row).every(v=>v==null)) return toast("Escriba al menos un dato del agua"); t="calidad_agua"; }
+    if (regTipo==="cos"){ const kg=num($("#r-ckg").value); if(kg==null) return toast("Escriba los kilos cosechados"); t="cosechas"; row={kg, n_peces:parseInt($("#r-cn").value,10)||null, destino:$("#r-dest").value}; }
+    const b=$("#r-btn"); b.disabled=true;
+    try{
+      await q(sb.from(t).insert(Object.assign({lote_id, fecha}, row)));
+      if (regTipo==="cos"){
+        const precio=num($("#r-precio").value);
+        if (precio) await q(sb.from("ventas").insert({granja_id:l.granja_id, lote_id, fecha, kg:row.kg, precio_kg_cop:precio, comprador:row.destino}));
+        if ($("#r-final").checked) await q(sb.from("lotes").update({estado:"cosechado", fecha_cierre:fecha}).eq("id", lote_id));
+      }
+      await cargarTodo(); toast("Guardado ✓"); vRegistrar(lote_id);
+    }catch(e){ b.disabled=false; toast(errText(e)); }
+  };
+}
+
+// ---------- cuentas (solo productor) ----------
+function vCuentas(){
+  const g = miGranja(); const ls = S.lotes.filter(l=>l.granja_id===g.id);
+  const tc = sum(S.costos,c=>c.valor_cop), tv = sum(S.ventas,v=>v.kg*v.precio_kg_cop);
+  const porCat = {}; S.costos.forEach(c=>porCat[c.categoria]=(porCat[c.categoria]||0)+Number(c.valor_cop));
+  const maxC = Math.max(1,...Object.values(porCat));
+  view.innerHTML = `<div class="stack"><h2>Cuentas</h2><p class="hint">Solo usted ve esta sección. La AUNAP no tiene acceso a sus costos ni ventas.</p></div>
+  <div class="tiles"><div class="tile"><div class="v num">${cop(tc)}</div><div class="k">Gastos</div></div><div class="tile"><div class="v num">${cop(tv)}</div><div class="k">Ventas</div></div>
+  <div class="tile"><div class="v num" style="color:${tv-tc>=0?"var(--ok)":"var(--bad)"}">${cop(tv-tc)}</div><div class="k">Diferencia</div></div></div>
+  ${Object.keys(porCat).length?`<div class="card"><h3>Gastos por tipo</h3><div class="hbars">${Object.entries(porCat).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="hbar"><span>${esc(k)}</span><span class="b"><i style="width:${v/maxC*100}%"></i></span><span class="num" style="text-align:right">${fmt(v/1e6,1)} M</span></div>`).join("")}</div></div>`:""}
+  <form class="card" id="fc"><h3>Anotar un gasto</h3><div class="grid">
+    <label class="f">Tipo<select id="c-cat">${CAT_COSTO.map(c=>`<option>${c}</option>`).join("")}</select></label>
+    <label class="f">Valor ($)<input id="c-val" inputmode="numeric" placeholder="350000"></label>
+    <label class="f">Fecha<input id="c-fecha" type="date" value="${hoyISO()}"></label>
+    <label class="f">Lote (opcional)<select id="c-lote"><option value="">General de la granja</option>${ls.map(l=>`<option value="${l.id}">${nombreLote(l)}</option>`).join("")}</select></label>
+    <label class="f full">Detalle<input id="c-desc" placeholder="Ej: 10 bultos de alimento 32 %"></label>
+  </div><button class="btn full" style="margin-top:12px">Guardar gasto</button></form>
+  <form class="card" id="fv"><h3>Anotar una venta</h3><div class="grid">
+    <label class="f">Kilos<input id="v-kg" inputmode="decimal"></label>
+    <label class="f">Precio por kilo ($)<input id="v-pre" inputmode="numeric" placeholder="11000"></label>
+    <label class="f">Fecha<input id="v-fecha" type="date" value="${hoyISO()}"></label>
+    <label class="f">Lote<select id="v-lote"><option value="">Sin lote</option>${ls.map(l=>`<option value="${l.id}">${nombreLote(l)}</option>`).join("")}</select></label>
+    <label class="f full">Comprador<input id="v-comp"></label>
+  </div><button class="btn full" style="margin-top:12px">Guardar venta</button></form>
+  ${tablaCV()}`;
+  $("#fc").onsubmit = async ev=>{ ev.preventDefault(); const v=num($("#c-val").value); if(!v) return toast("Escriba el valor del gasto");
+    try{ await q(sb.from("costos").insert({granja_id:g.id, lote_id:$("#c-lote").value||null, fecha:$("#c-fecha").value||hoyISO(), categoria:$("#c-cat").value, descripcion:$("#c-desc").value.trim()||null, valor_cop:v})); await cargarTodo(); toast("Gasto guardado"); vCuentas(); }catch(e){ toast(errText(e)); } };
+  $("#fv").onsubmit = async ev=>{ ev.preventDefault(); const kg=num($("#v-kg").value), p=num($("#v-pre").value); if(!kg||!p) return toast("Escriba kilos y precio");
+    try{ await q(sb.from("ventas").insert({granja_id:g.id, lote_id:$("#v-lote").value||null, fecha:$("#v-fecha").value||hoyISO(), kg, precio_kg_cop:p, comprador:$("#v-comp").value.trim()||null})); await cargarTodo(); toast("Venta guardada"); vCuentas(); }catch(e){ toast(errText(e)); } };
+  wireDel(vCuentas);
+}
+function tablaCV(){
+  const rows = S.costos.map(c=>({id:c.id,t:"costos",fecha:c.fecha,txt:c.categoria+(c.descripcion?" · "+c.descripcion:""),v:-c.valor_cop}))
+    .concat(S.ventas.map(v=>({id:v.id,t:"ventas",fecha:v.fecha,txt:`Venta ${fmt(v.kg,1)} kg × ${cop(v.precio_kg_cop)}${v.comprador?" · "+v.comprador:""}`,v:v.kg*v.precio_kg_cop})))
+    .sort((a,b)=>b.fecha.localeCompare(a.fecha)).slice(0,40);
+  if(!rows.length) return "";
+  return `<div class="card"><h3>Movimientos</h3><div class="tscroll"><table><thead><tr><th>Fecha</th><th>Detalle</th><th class="r">Valor</th><th></th></tr></thead><tbody>${rows.map(r=>`<tr><td>${fdate(r.fecha)}</td><td style="white-space:normal">${esc(r.txt)}</td><td class="r num" style="color:${r.v<0?"var(--bad)":"var(--ok)"}">${cop(r.v)}</td><td class="r"><button class="del" data-del="${r.t}:${r.id}">Borrar</button></td></tr>`).join("")}</tbody></table></div></div>`;
+}
+
+// ---------- AUNAP ----------
+function resumenGranja(g){
+  const ls = S.lotes.filter(l=>l.granja_id===g.id); const ks = ls.map(kpi);
+  const area = sum(S.estanques.filter(e=>e.granja_id===g.id), e=>e.area_m2);
+  return {ls, ks, area, act: ls.filter(l=>l.estado==="activo").length, biomasa: sum(ks,k=>k.biomasa), cosKg: sum(ks,k=>k.cosKg), sembrados: sum(ls,l=>l.cantidad_sembrada), alertas: sum(ks,k=>k.alertas.length)};
+}
+function vAResumen(){
+  const gs = S.granjas;
+  if (!gs.length){ view.innerHTML = `<div class="stack"><h2>Panel AUNAP</h2></div><div class="card empty"><h3>Aún no hay granjas autorizadas</h3><p>Cuando un productor active “Datos para la AUNAP” en su app, su granja aparecerá aquí con sus datos de producción.</p></div>`; return; }
+  const rs = gs.map(resumenGranja);
+  const porEsp = {}; S.lotes.forEach(l=>{ const k=kpi(l); porEsp[l.especie]=(porEsp[l.especie]||0)+k.cosKg+k.biomasa; });
+  const maxE = Math.max(1,...Object.values(porEsp));
+  view.innerHTML = `<div class="stack"><h2>Panel AUNAP</h2><p class="muted">Datos productivos de las granjas que autorizaron compartir. Solo lectura.</p></div>
+  <div class="tiles">
+    <div class="tile"><div class="v num">${gs.length}</div><div class="k">Granjas autorizadas</div></div>
+    <div class="tile"><div class="v num">${fmt(sum(rs,r=>r.act))}</div><div class="k">Lotes activos</div></div>
+    <div class="tile"><div class="v num">${fmt(sum(rs,r=>r.biomasa))} <span class="u">kg</span></div><div class="k">Biomasa en cultivo</div></div>
+    <div class="tile"><div class="v num">${fmt(sum(rs,r=>r.cosKg))} <span class="u">kg</span></div><div class="k">Cosechado</div></div>
+    <div class="tile"><div class="v num">${fmt(sum(rs,r=>r.sembrados))}</div><div class="k">Alevinos sembrados</div></div>
+    <div class="tile"><div class="v num">${fmt(sum(rs,r=>r.area))} <span class="u">m²</span></div><div class="k">Espejo de agua</div></div>
+  </div>
+  ${Object.keys(porEsp).length?`<div class="card"><h3>Producción por especie (kg en agua + cosechados)</h3><div class="hbars">${Object.entries(porEsp).sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div class="hbar"><span>${esc(k)}</span><span class="b"><i style="width:${v/maxE*100}%"></i></span><span class="num" style="text-align:right">${fmt(v)}</span></div>`).join("")}</div></div>`:""}
+  <div class="card stack"><h3>Descargar datos</h3><p class="hint">Archivo CSV (abre en Excel) con todos los registros productivos de las granjas autorizadas.</p>
+    <div class="row">${[["lotes","Lotes"],["alimentaciones","Alimentación"],["biometrias","Biometrías"],["mortalidades","Mortalidad"],["calidad_agua","Agua"],["cosechas","Cosechas"]].map(([t,n])=>`<button class="btn ghost sm" data-csv="${t}">${n}</button>`).join("")}</div></div>
+  <a class="back" href="#cuenta">Mi cuenta / salir</a>`;
+  view.querySelectorAll("[data-csv]").forEach(b=>b.onclick=()=>descargarCSV(b.dataset.csv));
+}
+function vAGranjas(){
+  view.innerHTML = `<h2>Granjas autorizadas</h2>${S.granjas.length? S.granjas.map(g=>{ const r=resumenGranja(g); return `<a class="lote" href="#granja-${g.id}" style="text-decoration:none;color:inherit">
+    <div class="lote-h"><div><div class="t">${esc(g.nombre)}</div><div class="s">${esc([g.vereda,g.municipio,g.departamento].filter(Boolean).join(", "))}${g.permiso_aunap?" · Permiso "+esc(g.permiso_aunap):" · Sin permiso registrado"}</div></div>${r.alertas?`<span class="pill warn">${r.alertas} alertas</span>`:'<span class="pill ok">Sin alertas</span>'}</div>
+    <div class="minis"><div class="mini"><div class="v num">${r.act}</div><div class="k">Lotes act.</div></div><div class="mini"><div class="v num">${fmt(r.biomasa)}</div><div class="k">Kg en agua</div></div><div class="mini"><div class="v num">${fmt(r.cosKg)}</div><div class="k">Kg cosech.</div></div><div class="mini"><div class="v num">${fmt(r.area)}</div><div class="k">m² espejo</div></div></div></a>`; }).join("") : `<div class="card empty"><p>Aún no hay granjas autorizadas.</p></div>`}`;
+}
+function vAGranja(id){
+  const g = S.granjas.find(x=>x.id===id); if(!g){ view.innerHTML=`<div class="card empty"><p>Esta granja no existe o retiró la autorización.</p></div>`; return; }
+  const r = resumenGranja(g); const ests = S.estanques.filter(e=>e.granja_id===g.id);
+  view.innerHTML = `<button class="back" onclick="history.back()">← Volver</button>
+  <div class="stack"><h2>${esc(g.nombre)}</h2><p class="muted">${esc([g.vereda,g.municipio,g.departamento].filter(Boolean).join(", "))}</p></div>
+  <div class="readonly">Solo lectura. Autorizado por el productor el ${fdateL((g.consentimiento_fecha||"").slice(0,10))}.</div>
+  <div class="card"><dl class="kv"><dt>Sistema</dt><dd>${esc(g.sistema||"–")}</dd><dt>Fuente de agua</dt><dd>${esc(g.fuente_agua||"–")}</dd><dt>Permiso de cultivo</dt><dd>${esc(g.permiso_aunap||"No registrado")}</dd><dt>Estanques</dt><dd>${ests.length} · ${fmt(r.area)} m²</dd></dl></div>
+  <h3>Lotes</h3>${r.ls.length? `<div class="stack">${r.ls.map(l=>tarjetaLote(l,true)).join("")}</div>` : `<div class="card"><p class="muted">Sin lotes registrados.</p></div>`}`;
+}
+function descargarCSV(t){
+  const map = {lotes:S.lotes, alimentaciones:S.alim, biometrias:S.bio, mortalidades:S.mort, calidad_agua:S.agua, cosechas:S.cos};
+  const rows = map[t]; if(!rows.length) return toast("No hay registros de este tipo");
+  const lot = id => S.lotes.find(l=>l.id===id), gr = id => S.granjas.find(g=>g.id===id);
+  const out = rows.map(r=>{ const l = t==="lotes"? r : lot(r.lote_id); const g = l && gr(l.granja_id);
+    const base = {granja:g&&g.nombre, municipio:g&&g.municipio, departamento:g&&g.departamento, permiso_aunap:g&&g.permiso_aunap, lote:l&&l.codigo, especie:l&&l.especie};
+    const o = Object.assign({}, base, r); ["id","lote_id","granja_id","estanque_id","creado"].forEach(k=>delete o[k]); return o; });
+  const cols = Object.keys(out[0]);
+  const cell = v => v==null ? "" : /[",;\n]/.test(String(v)) ? `"${String(v).replace(/"/g,'""')}"` : String(v);
+  const csv = "﻿" + [cols.join(";")].concat(out.map(o=>cols.map(c=>cell(o[c])).join(";"))).join("\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"})); a.download = `peces_${t}_${hoyISO()}.csv`; document.body.appendChild(a); a.click(); a.remove();
+}
+
+// ---------- arranque ----------
+async function alEntrar(session){
+  S.user = session ? session.user : null;
+  if (!S.user){ route(); return; }
+  view.innerHTML = `<div class="loading">Cargando sus datos…</div>`;
+  try{ await cargarTodo(); }catch(e){ view.innerHTML = `<div class="card stack"><div class="err">${esc(errText(e))}</div><button class="btn" onclick="location.reload()">Intentar de nuevo</button></div>`; return; }
+  route();
+}
+let ultimo = undefined;
+sb.auth.onAuthStateChange((ev, session)=>{
+  const uid = session ? session.user.id : null;
+  if (uid === ultimo) return; ultimo = uid;
+  setTimeout(()=>alEntrar(session), 0);
+});
+})();
+</script>
+</body></html>
