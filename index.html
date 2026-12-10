@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d6b5c">
 <title>PECES Piloto Cesar</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PECES">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
 <style>
@@ -173,6 +180,13 @@ label.f textarea{border:1px solid var(--line);background:var(--bg);border-radius
 nav.bottom .in.n4{grid-template-columns:repeat(4,1fr)}
 nav.bottom .in.n2{grid-template-columns:repeat(2,1fr)}
 .loading{padding:40px 0;text-align:center;color:var(--muted)}
+/* ---- trabajo sin internet ---- */
+.net{display:flex;align-items:center;gap:8px;width:100%;border:0;border-radius:10px;padding:6px 10px;font-size:.8rem;font-weight:600;text-align:left;cursor:pointer;background:rgba(0,0,0,.2);color:inherit}
+.net[hidden]{display:none}
+.net .d{width:8px;height:8px;border-radius:50%;flex:none;background:#f3c969}
+.net.off .d{background:#ff9b8f}
+.net.ok .d{background:#8de0b0}
+.pend{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--sun);margin-left:5px;vertical-align:middle}
 </style>
 </head><body>
 
@@ -185,6 +199,7 @@ nav.bottom .in.n2{grid-template-columns:repeat(2,1fr)}
       </div>
       <div class="farmname" id="farmname"></div>
     </div>
+    <button type="button" class="net" id="net" hidden></button>
   </div>
 </header>
 
@@ -193,7 +208,7 @@ nav.bottom .in.n2{grid-template-columns:repeat(2,1fr)}
 <nav class="bottom" id="nav" aria-label="Secciones" hidden><div class="in" id="navin"></div></nav>
 <div class="toast" id="toast" hidden></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="vendor/supabase.js"></script>
 <script>
 (function(){
 "use strict";
@@ -238,26 +253,203 @@ const miGranja = () => S.granjas.find(g=>g.owner===S.user.id) || null;
 
 async function q(p){ const { data, error } = await p; if (error) throw error; return data; }
 
-async function cargarTodo(){
-  S.perfil = (await q(sb.from("perfiles").select("*").eq("id", S.user.id)))[0] || {rol:"productor", nombre:""};
+// Trae todo del servidor (Supabase). Se arma en un objeto aparte para no dejar datos a medias si se cae la señal.
+async function cargarServidor(){
+  const N = {};
+  N.perfil = (await q(sb.from("perfiles").select("*").eq("id", S.user.id)))[0] || {rol:"productor", nombre:""};
   const [g,e,l] = await Promise.all([
     q(sb.from("granjas").select("*").order("nombre")),
     q(sb.from("estanques").select("*").order("nombre")),
     q(sb.from("lotes").select("*").order("fecha_siembra",{ascending:false}))
   ]);
-  S.granjas=g; S.estanques=e; S.lotes=l;
+  N.granjas=g; N.estanques=e; N.lotes=l;
   const ids = l.map(x=>x.id);
   if (ids.length){
     const [a,b,m,w,c] = await Promise.all(["alimentaciones","biometrias","mortalidades","calidad_agua","cosechas"].map(t=>q(sb.from(t).select("*").in("lote_id", ids).order("fecha",{ascending:false}).order("creado",{ascending:false}))));
-    S.alim=a; S.bio=b; S.mort=m; S.agua=w; S.cos=c;
-  } else { S.alim=S.bio=S.mort=S.agua=S.cos=[]; }
-  if (!esAunap()){
+    N.alim=a; N.bio=b; N.mort=m; N.agua=w; N.cos=c;
+  } else { N.alim=[]; N.bio=[]; N.mort=[]; N.agua=[]; N.cos=[]; }
+  const aunap = N.perfil.rol==="aunap" || N.perfil.rol==="admin";
+  if (!aunap){
     const [co,ve] = await Promise.all([
       q(sb.from("costos").select("*").order("fecha",{ascending:false})),
       q(sb.from("ventas").select("*").order("fecha",{ascending:false}))
     ]);
-    S.costos=co; S.ventas=ve;
-  } else { S.costos=[]; S.ventas=[]; }
+    N.costos=co; N.ventas=ve;
+  } else { N.costos=[]; N.ventas=[]; }
+  return N;
+}
+async function cargarTodo(){
+  const uid = S.user.id;
+  const N = await cargarServidor();
+  if (!S.user || S.user.id!==uid) return;
+  Object.assign(S, N); S.desde = Date.now(); S.offline = false;
+  S.cola.forEach(aplicarLocal);          // lo que aún no se ha enviado se sigue viendo
+  guardarCache();
+}
+
+// ---------- trabajo sin internet ----------
+// Los datos consultados se guardan en el celular (IndexedDB). Cada registro nuevo entra a una cola
+// que se envía sola a Supabase cuando hay señal. Las reglas RLS de Supabase se aplican al enviar.
+const LS_SESION = "sb-" + new URL(SUPABASE_URL).hostname.split(".")[0] + "-auth-token";
+const db = (()=>{
+  const mem = new Map(); let p;
+  const abrir = ()=> p || (p = new Promise((ok,mal)=>{ const r=indexedDB.open("peces",1); r.onupgradeneeded=()=>r.result.createObjectStore("kv"); r.onsuccess=()=>ok(r.result); r.onerror=()=>mal(r.error); }));
+  const tx = (modo,fn)=> abrir().then(d=>new Promise((ok,mal)=>{ const t=d.transaction("kv",modo); const r=fn(t.objectStore("kv")); t.oncomplete=()=>ok(r&&r.result); t.onerror=()=>mal(t.error); t.onabort=()=>mal(t.error); }));
+  if (!window.indexedDB) return { get:async k=>mem.get(k), set:async (k,v)=>{mem.set(k,v);}, del:async k=>{mem.delete(k);} };
+  return { get:k=>tx("readonly",s=>s.get(k)), set:(k,v)=>tx("readwrite",s=>s.put(v,k)), del:k=>tx("readwrite",s=>s.delete(k)) };
+})();
+function usuarioGuardado(){ try{ const s=JSON.parse(localStorage.getItem(LS_SESION)||"null"); return s && s.user && s.user.id ? s.user : null; }catch(e){ return null; } }
+const nuevoId = ()=> (window.crypto && crypto.randomUUID) ? crypto.randomUUID() :
+  "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{ const r=crypto.getRandomValues(new Uint8Array(1))[0]&15; return (c==="x"?r:(r&3|8)).toString(16); });
+const TABLA_S = {granjas:"granjas", estanques:"estanques", lotes:"lotes", alimentaciones:"alim", biometrias:"bio", mortalidades:"mort", calidad_agua:"agua", cosechas:"cos", costos:"costos", ventas:"ventas"};
+const NOMBRE_T = {granjas:"Granja", estanques:"Estanque", lotes:"Lote", alimentaciones:"Comida", biometrias:"Pesaje", mortalidades:"Muertos", calidad_agua:"Agua", cosechas:"Cosecha", costos:"Gasto", ventas:"Venta"};
+S.cola = []; S.fallidos = [];
+const kDatos = ()=> "datos:"+S.user.id, kCola = ()=> "cola:"+S.user.id;
+const CLAVES = ["perfil","granjas","estanques","lotes","alim","bio","mort","agua","cos","costos","ventas"];
+function guardarCache(){ if(!S.user) return; const o={t:S.desde||Date.now()}; CLAVES.forEach(k=>o[k]=S[k]); db.set(kDatos(), o).catch(()=>{}); }
+async function cargarCache(){ try{ const d = await db.get(kDatos()); if(!d || !d.perfil) return false; CLAVES.forEach(k=>S[k]=d[k]||[]); S.perfil=d.perfil; S.desde=d.t; S.cola.forEach(aplicarLocal); return true; }catch(e){ return false; } }
+async function cargarCola(){ try{ const c = await db.get(kCola()); S.cola = (c&&c.cola)||[]; S.fallidos = (c&&c.fallidos)||[]; }catch(e){ S.cola=[]; S.fallidos=[]; } }
+function guardarCola(){ return S.user ? db.set(kCola(), {cola:S.cola, fallidos:S.fallidos}).catch(()=>{}) : Promise.resolve(); }
+
+function defaultsLocal(t){
+  const d = {creado:new Date().toISOString()};
+  if (t==="granjas") Object.assign(d,{owner:S.user.id, departamento:"Cesar", consentimiento_aunap:false, consentimiento_fecha:null});
+  if (t==="lotes") Object.assign(d,{estado:"activo", fecha_cierre:null, peso_inicial_g:1});
+  return d;
+}
+function ordenar(key){
+  const a = S[key];
+  if (key==="granjas"||key==="estanques") a.sort((x,y)=>String(x.nombre).localeCompare(String(y.nombre)));
+  else if (key==="lotes") a.sort((x,y)=>String(y.fecha_siembra).localeCompare(String(x.fecha_siembra)));
+  else a.sort((x,y)=>String(y.fecha).localeCompare(String(x.fecha)) || String(y.creado).localeCompare(String(x.creado)));
+}
+function aplicarLocal(o){
+  const key = TABLA_S[o.t]; if (!key || !S[key]) return;
+  if (o.op==="insert"){ if (S[key].some(x=>x.id===o.row.id)) return; S[key].push(Object.assign(defaultsLocal(o.t), o.row, {_pend:true})); }
+  else if (o.op==="update"){ const x=S[key].find(x=>x.id===o.id); if (x){ Object.assign(x, o.row, {_pend:true});
+    if (o.t==="granjas" && "consentimiento_aunap" in o.row) x.consentimiento_fecha = o.row.consentimiento_aunap ? (x.consentimiento_fecha||new Date().toISOString()) : null; } }
+  else if (o.op==="delete"){ S[key] = S[key].filter(x=>x.id!==o.id); }
+  ordenar(key);
+}
+function quitarPend(o){
+  const key = TABLA_S[o.t]; if (!key || !S[key]) return;
+  const id = o.op==="insert" ? o.row.id : o.id;
+  if (S.cola.some(c=>c!==o && c.t===o.t && ((c.row&&c.row.id===id) || c.id===id))) return;
+  const x = S[key].find(x=>x.id===id); if (x) delete x._pend;
+}
+
+// Guarda en el celular y deja en cola para enviar. Nunca espera a la red.
+async function guardar(ops){
+  for (const o of ops){
+    o.k = nuevoId(); o.cuando = new Date().toISOString();
+    if (o.op==="insert" && !o.row.id) o.row.id = nuevoId();
+    if (o.op==="delete" && S.cola.some(c=>c.op==="insert" && c.t===o.t && c.row.id===o.id)){
+      // nunca se envió: basta con sacarlo de la cola
+      S.cola = S.cola.filter(c=>!(c.t===o.t && ((c.row&&c.row.id===o.id) || c.id===o.id)));
+      aplicarLocal(o); continue;
+    }
+    S.cola.push(o); aplicarLocal(o);
+  }
+  await guardarCola(); guardarCache(); pintarRed();
+  setTimeout(sincronizar, 0);
+  return ops;
+}
+const msgG = base => navigator.onLine ? base : "Guardado en el celular ✓ Se envía solo cuando vuelva la señal.";
+
+async function enviar(o){
+  let r;
+  if (o.op==="insert") r = await sb.from(o.t).insert(o.row);
+  else if (o.op==="update") r = await sb.from(o.t).update(o.row).eq("id", o.id);
+  else r = await sb.from(o.t).delete().eq("id", o.id);
+  if (r.error){
+    if (o.op==="insert" && r.error.code==="23505") return;      // ya había llegado antes
+    r.error.status = r.status; throw r.error;
+  }
+}
+// ¿Es un problema de señal (se reintenta) o un rechazo real del servidor (no tiene caso reintentar)?
+function esTransitorio(e){
+  if (!navigator.onLine) return true;
+  const st = e && e.status, m = String((e && (e.message||e.details)) || e);
+  if (/Failed to fetch|NetworkError|Load failed|network|timeout|aborted/i.test(m)) return true;
+  if (!st || st>=500 || st===401 || st===408 || st===429) return true;
+  return false;
+}
+
+let sincronizando = false;
+async function sincronizar(){
+  if (sincronizando || !S.user || !S.cola.length || !navigator.onLine){ pintarRed(); return; }
+  sincronizando = true; pintarRed();
+  let enviados = 0, fallas = 0;
+  try{
+    const { data } = await sb.auth.getSession();
+    if (!data.session || data.session.user.id!==S.user.id) return;   // la sesión aún no se pudo renovar
+    for(;;){
+      const o = S.cola[0]; if (!o) break;
+      let ok = true;
+      try{ await enviar(o); }
+      catch(e){ if (esTransitorio(e)) break; ok = false; S.fallidos.push({o, msg:errText(e)}); }
+      S.cola.shift(); await guardarCola();
+      if (ok){ enviados++; quitarPend(o); } else fallas++;
+    }
+  }catch(e){ /* sin señal: se intenta luego */ }
+  finally{ sincronizando = false; pintarRed(); }
+  if (enviados || fallas){
+    if (fallas) toast(`${fallas} registro${fallas>1?"s":""} no se pudo guardar. Toque el aviso de arriba.`);
+    else toast(`${enviados} registro${enviados>1?"s":""} enviado${enviados>1?"s":""} ✓`);
+    try{ await cargarTodo(); repintar(); }catch(e){}
+    pintarRed();
+  }
+}
+async function refrescar(){
+  if (!S.user) return;
+  if (!navigator.onLine){ S.offline = true; pintarRed(); return; }
+  await sincronizar();
+  try{ await cargarTodo(); repintar(); }
+  catch(e){ if (esTransitorio(e)) S.offline = true; }
+  pintarRed();
+}
+// vuelve a dibujar la pantalla con datos nuevos, salvo si el usuario está llenando un formulario
+function repintar(){
+  if (!S.user || view.querySelector("form")) return;
+  const y = window.scrollY; route(); window.scrollTo(0, y);
+}
+const hora = t => new Date(t).toLocaleString("es-CO",{day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});
+function pintarRed(){
+  const b = $("#net"); if (!b) return;
+  if (!S.user){ b.hidden = true; return; }
+  const n = S.cola.length, f = S.fallidos.length, off = !navigator.onLine, pl = x => x>1?"s":"";
+  let cls = "", txt;
+  if (f){ cls="off"; txt=`${f} registro${pl(f)} no se pudo guardar. Toque para ver.`; }
+  else if (off && n){ cls="off"; txt=`Sin señal · ${n} registro${pl(n)} guardado${pl(n)} en el celular. Se envían solos.`; }
+  else if (off){ cls="off"; txt=`Sin señal · puede seguir registrando${S.desde?` · datos del ${hora(S.desde)}`:""}`; }
+  else if (sincronizando && n){ txt=`Enviando ${n} registro${pl(n)}…`; }
+  else if (n){ txt=`${n} registro${pl(n)} por enviar · toque para enviar ahora`; }
+  else if (S.offline){ cls="off"; txt=`No se pudo conectar · datos del ${hora(S.desde)}. Toque para reintentar.`; }
+  else { b.hidden = true; return; }
+  b.className = "net " + cls; b.innerHTML = `<span class="d"></span><span>${esc(txt)}</span>`; b.hidden = false;
+}
+$("#net").onclick = ()=>{ if (S.fallidos.length || S.cola.length) go("pendientes"); else refrescar(); };
+window.addEventListener("online", ()=>{ pintarRed(); refrescar(); });
+window.addEventListener("offline", pintarRed);
+document.addEventListener("visibilitychange", ()=>{ if (document.visibilityState==="visible" && S.user) refrescar(); });
+setInterval(()=>{ if (S.cola.length) sincronizar(); }, 45000);
+
+function vPendientes(){
+  const desc = o => { const r=o.row||{}; const l=S.lotes.find(x=>x.id===(r.lote_id||o.id));
+    return `${NOMBRE_T[o.t]||o.t}${o.op==="delete"?" (borrar)":o.op==="update"?" (cambio)":""}${r.fecha?" · "+fdate(r.fecha):""}${l?" · Lote "+esc(l.codigo):""}`; };
+  view.innerHTML = `<button class="back" onclick="history.back()">← Volver</button><h2>Registros guardados en el celular</h2>
+  <div class="card stack"><h3>Por enviar (${S.cola.length})</h3>
+    ${S.cola.length? `<ul style="margin:0;padding-left:18px">${S.cola.map(o=>`<li>${desc(o)}</li>`).join("")}</ul>
+      <p class="hint">Se envían solos apenas haya señal. No borre la app ni los datos del navegador mientras haya registros aquí.</p>
+      <button class="btn" id="p-env">Enviar ahora</button>` : `<p class="muted">Todo está enviado.</p>`}
+  </div>
+  ${S.fallidos.length? `<div class="card stack"><h3>No se pudieron guardar (${S.fallidos.length})</h3>
+    <p class="hint">El servidor los rechazó. Revise el motivo y vuelva a registrarlos si hace falta.</p>
+    <ul style="margin:0;padding-left:18px">${S.fallidos.map(x=>`<li>${desc(x.o)}: <span class="muted">${esc(x.msg)}</span></li>`).join("")}</ul>
+    <button class="btn ghost" id="p-ok">Entendido, quitar esta lista</button></div>` : ""}
+  ${S.desde?`<p class="hint">Datos actualizados del servidor: ${hora(S.desde)}</p>`:""}`;
+  const pe=$("#p-env"); if (pe) pe.onclick = async ()=>{ if(!navigator.onLine) return toast("Aún no hay señal. Se enviarán solos cuando vuelva."); pe.disabled=true; await sincronizar(); vPendientes(); };
+  const pk=$("#p-ok"); if (pk) pk.onclick = async ()=>{ S.fallidos=[]; await guardarCola(); pintarRed(); try{ await cargarTodo(); }catch(e){} vPendientes(); };
 }
 
 // ---------- indicadores del lote ----------
@@ -326,8 +518,10 @@ function route(){
     if (v==="lote" && id) return vLote(id, true);
     if (v==="granjas") return vAGranjas();
     if (v==="cuenta") return vCuenta();
+    if (v==="pendientes") return vPendientes();
     return vAResumen();
   }
+  if (v==="pendientes"){ pintarNav(""); return vPendientes(); }
   if (!g){ pintarNav("granja"); return vCrearGranja(); }
   pintarNav(v==="lote"?"lotes":(v||"inicio"));
   if (v==="lote" && id) return vLote(id, false);
@@ -362,7 +556,8 @@ function vLogin(modo){
   $("#fauth").onsubmit = async ev=>{
     ev.preventDefault();
     const email=$("#a-email").value.trim(), pass=$("#a-pass").value, msg=$("#a-msg"), b=$("#a-btn");
-    msg.innerHTML=""; if(!email||pass.length<6){ msg.innerHTML=`<div class="err">Escriba su correo y una contraseña de al menos 6 caracteres.</div>`; return; }
+    msg.innerHTML=""; if(!navigator.onLine){ msg.innerHTML=`<div class="err">Para entrar necesita internet. Es solo la primera vez: después la app abre sin señal.</div>`; return; }
+    if(!email||pass.length<6){ msg.innerHTML=`<div class="err">Escriba su correo y una contraseña de al menos 6 caracteres.</div>`; return; }
     b.disabled=true;
     try{
       if (modo==="entrar"){
@@ -380,7 +575,9 @@ function vLogin(modo){
 function vCuenta(){
   view.innerHTML = `<button class="back" onclick="history.back()">← Volver</button>
   <div class="card stack"><h2>Mi cuenta</h2>
-    <dl class="kv"><dt>Nombre</dt><dd>${esc(S.perfil.nombre)}</dd><dt>Correo</dt><dd>${esc(S.user.email)}</dd><dt>Tipo de usuario</dt><dd>${S.perfil.rol==="aunap"?"Funcionario AUNAP":S.perfil.rol==="admin"?"Administrador":"Productor"}</dd></dl>
+    <dl class="kv"><dt>Nombre</dt><dd>${esc(S.perfil.nombre)}</dd><dt>Correo</dt><dd>${esc(S.user.email)}</dd><dt>Tipo de usuario</dt><dd>${S.perfil.rol==="aunap"?"Funcionario AUNAP":S.perfil.rol==="admin"?"Administrador":"Productor"}</dd>
+    <dt>Datos al día</dt><dd>${S.desde?hora(S.desde):"–"}</dd><dt>Por enviar</dt><dd>${S.cola.length}</dd></dl>
+    ${S.cola.length||S.fallidos.length?`<a class="back" href="#pendientes">Ver registros guardados en el celular</a>`:""}
   </div>
   <form class="card stack" id="fpass"><h3>Cambiar contraseña</h3>
     <label class="f">Nueva contraseña<input id="c-pass" type="password" minlength="6" autocomplete="new-password"></label>
@@ -388,7 +585,10 @@ function vCuenta(){
   <button class="btn ghost" id="salir">Salir de la app</button>`;
   $("#fpass").onsubmit = async ev=>{ ev.preventDefault(); const p=$("#c-pass").value; if(p.length<6) return toast("Mínimo 6 caracteres");
     const { error } = await sb.auth.updateUser({password:p}); toast(error? errText(error) : "Contraseña cambiada"); };
-  $("#salir").onclick = async ()=>{ await sb.auth.signOut(); };
+  $("#salir").onclick = async ()=>{
+    if (S.cola.length) return toast(`Tiene ${S.cola.length} registro(s) sin enviar. Espere a tener señal antes de salir.`);
+    try{ await db.del(kDatos()); await db.del(kCola()); }catch(e){}
+    await sb.auth.signOut({scope:"local"}); };
 }
 
 // ---------- productor: granja ----------
@@ -408,8 +608,8 @@ function vCrearGranja(){
   $("#fg").onsubmit = async ev=>{ ev.preventDefault();
     const nombre=$("#g-nombre").value.trim(), municipio=$("#g-mun").value.trim();
     if(!nombre||!municipio){ $("#g-msg").innerHTML=`<div class="err">Falta el nombre o el municipio.</div>`; return; }
-    try{ await q(sb.from("granjas").insert({nombre, municipio, departamento:$("#g-dep").value.trim()||"Cesar", vereda:$("#g-ver").value.trim()||null, sistema:$("#g-sis").value, fuente_agua:$("#g-agua").value, permiso_aunap:$("#g-perm").value.trim()||null}));
-      await cargarTodo(); toast("Granja guardada. Ahora agregue sus estanques."); go("granja");
+    try{ await guardar([{t:"granjas", op:"insert", row:{nombre, municipio, departamento:$("#g-dep").value.trim()||"Cesar", vereda:$("#g-ver").value.trim()||null, sistema:$("#g-sis").value, fuente_agua:$("#g-agua").value, permiso_aunap:$("#g-perm").value.trim()||null}}]);
+      toast(navigator.onLine?"Granja guardada. Ahora agregue sus estanques.":msgG()); go("granja");
     }catch(e){ $("#g-msg").innerHTML=`<div class="err">${esc(errText(e))}</div>`; }
   };
 }
@@ -436,13 +636,13 @@ function vGranja(){
   </div>`;
   $("#g-cons").onchange = async ev=>{
     const val = ev.target.checked;
-    try{ await q(sb.from("granjas").update({consentimiento_aunap:val}).eq("id", g.id)); await cargarTodo(); toast(val?"Listo, la AUNAP ya puede ver sus datos de producción":"Permiso quitado. La AUNAP ya no ve sus datos"); vGranja(); }
+    try{ await guardar([{t:"granjas", op:"update", id:g.id, row:{consentimiento_aunap:val}}]); toast(!navigator.onLine?msgG():val?"Listo, la AUNAP ya puede ver sus datos de producción":"Permiso quitado. La AUNAP ya no ve sus datos"); vGranja(); }
     catch(e){ ev.target.checked=!val; toast(errText(e)); }
   };
   $("#fe").onsubmit = async ev=>{ ev.preventDefault();
     const nombre=$("#e-nombre").value.trim(), area=num($("#e-area").value);
     if(!nombre||!area) return toast("Escriba el nombre y el área del estanque");
-    try{ await q(sb.from("estanques").insert({granja_id:g.id, nombre, area_m2:area, tipo:$("#e-tipo").value, profundidad_m:num($("#e-prof").value)})); await cargarTodo(); toast("Estanque agregado"); vGranja(); }
+    try{ await guardar([{t:"estanques", op:"insert", row:{granja_id:g.id, nombre, area_m2:area, tipo:$("#e-tipo").value, profundidad_m:num($("#e-prof").value)}}]); toast(msgG("Estanque agregado")); vGranja(); }
     catch(e){ toast(errText(e)); }
   };
   wireDel(vGranja);
@@ -453,7 +653,7 @@ function wireDel(again){
   view.querySelectorAll("[data-del]").forEach(b=>b.onclick = async ()=>{
     if (!b.classList.contains("sure")){ b.classList.add("sure"); b.textContent="¿Seguro? Toque otra vez"; setTimeout(()=>{ if(b.isConnected){ b.classList.remove("sure"); b.textContent="Borrar"; } },4000); return; }
     const [t,id] = b.dataset.del.split(":");
-    try{ await q(sb.from(t).delete().eq("id", id)); await cargarTodo(); toast("Borrado"); again(); }catch(e){ toast(errText(e)); }
+    try{ await guardar([{t, op:"delete", id}]); toast("Borrado"); again(); }catch(e){ toast(errText(e)); }
   });
 }
 
@@ -523,8 +723,8 @@ function vNuevoLote(){
   $("#fl").onsubmit = async ev=>{ ev.preventDefault();
     const cantidad=parseInt($("#l-n").value,10), peso=num($("#l-p").value);
     if(!cantidad||cantidad<1) return toast("Escriba cuántos alevinos sembró");
-    try{ const r = await q(sb.from("lotes").insert({granja_id:g.id, estanque_id:$("#l-est").value, codigo:$("#l-cod").value.trim()||("L"+n), especie:$("#l-esp").value, fecha_siembra:$("#l-fecha").value||hoyISO(), cantidad_sembrada:cantidad, peso_inicial_g:peso||1, origen_semilla:$("#l-ori").value.trim()||null}).select());
-      await cargarTodo(); toast("Siembra guardada"); go("lote-"+r[0].id);
+    try{ const [o] = await guardar([{t:"lotes", op:"insert", row:{granja_id:g.id, estanque_id:$("#l-est").value, codigo:$("#l-cod").value.trim()||("L"+n), especie:$("#l-esp").value, fecha_siembra:$("#l-fecha").value||hoyISO(), cantidad_sembrada:cantidad, peso_inicial_g:peso||1, origen_semilla:$("#l-ori").value.trim()||null}}]);
+      toast(msgG("Siembra guardada")); go("lote-"+o.row.id);
     }catch(e){ toast(errText(e)); }
   };
 }
@@ -549,7 +749,7 @@ function curva(l){
 function tabla(titulo, rows, cols, tbl, ro){
   if (!rows.length) return `<div class="card"><h3>${titulo}</h3><p class="muted">Sin registros.</p></div>`;
   return `<div class="card"><div class="sec-h"><h3>${titulo}</h3><small>${rows.length}</small></div><div class="tscroll"><table><thead><tr><th>Fecha</th>${cols.map(c=>`<th class="${c[2]?"r":""}">${c[0]}</th>`).join("")}${ro?"":"<th></th>"}</tr></thead><tbody>
-  ${rows.slice(0,30).map(r=>`<tr><td>${fdate(r.fecha)}</td>${cols.map(c=>`<td class="${c[2]?"r num":""}">${c[1](r)}</td>`).join("")}${ro?"":`<td class="r"><button class="del" data-del="${tbl}:${r.id}">Borrar</button></td>`}</tr>`).join("")}</tbody></table></div>
+  ${rows.slice(0,30).map(r=>`<tr><td>${fdate(r.fecha)}${r._pend?'<span class="pend" title="Guardado en el celular, falta enviar"></span>':""}</td>${cols.map(c=>`<td class="${c[2]?"r num":""}">${c[1](r)}</td>`).join("")}${ro?"":`<td class="r"><button class="del" data-del="${tbl}:${r.id}">Borrar</button></td>`}</tr>`).join("")}</tbody></table></div>
   ${rows.length>30?`<p class="hint">Mostrando los 30 más recientes.</p>`:""}</div>`;
 }
 
@@ -585,7 +785,7 @@ function vLote(id, ro){
   ${l.estado==="cosechado"?`<button class="btn ghost" id="reabrir">Volver a abrir el lote</button>`:""}
   <button class="del" data-del="lotes:${l.id}" style="align-self:flex-start">Borrar este lote y todos sus registros</button>`}`;
   if (!ro){ wireDel(()=>{ if (S.lotes.some(x=>x.id===id)) vLote(id,false); else go("lotes"); });
-    const rb=$("#reabrir"); if(rb) rb.onclick=async()=>{ try{ await q(sb.from("lotes").update({estado:"activo",fecha_cierre:null}).eq("id",l.id)); await cargarTodo(); vLote(id,false);}catch(e){toast(errText(e));} }; }
+    const rb=$("#reabrir"); if(rb) rb.onclick=async()=>{ try{ await guardar([{t:"lotes", op:"update", id:l.id, row:{estado:"activo",fecha_cierre:null}}]); vLote(id,false);}catch(e){toast(errText(e));} }; }
 }
 
 // ---------- registrar ----------
@@ -625,7 +825,7 @@ function vRegistrar(loteId){
     <label class="f full">Fecha<input id="r-fecha" type="date" value="${hoyISO()}" max="${hoyISO()}"></label>
     ${campos[regTipo]}
   </div><button class="btn full" id="r-btn" style="margin-top:12px">Guardar</button></form>
-  <p class="hint">Todo lo que guarda queda en la nube. Si no tiene señal, espere a tenerla antes de guardar.</p>`;
+  <p class="hint">${navigator.onLine?"Lo que guarda se envía a la nube.":"<b>Sin señal:</b> igual guarde."} Si no hay señal, queda guardado en el celular y se envía solo cuando vuelva.</p>`;
   view.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{ regTipo=b.dataset.t; vRegistrar._last=$("#r-lote").value; vRegistrar(); });
   $("#fr").onsubmit = async ev=>{ ev.preventDefault();
     const lote_id=$("#r-lote").value, fecha=$("#r-fecha").value||hoyISO(); vRegistrar._last=lote_id;
@@ -638,13 +838,13 @@ function vRegistrar(loteId){
     if (regTipo==="cos"){ const kg=num($("#r-ckg").value); if(kg==null) return toast("Escriba los kilos cosechados"); t="cosechas"; row={kg, n_peces:parseInt($("#r-cn").value,10)||null, destino:$("#r-dest").value}; }
     const b=$("#r-btn"); b.disabled=true;
     try{
-      await q(sb.from(t).insert(Object.assign({lote_id, fecha}, row)));
+      const ops = [{t, op:"insert", row:Object.assign({lote_id, fecha}, row)}];
       if (regTipo==="cos"){
         const precio=num($("#r-precio").value);
-        if (precio) await q(sb.from("ventas").insert({granja_id:l.granja_id, lote_id, fecha, kg:row.kg, precio_kg_cop:precio, comprador:row.destino}));
-        if ($("#r-final").checked) await q(sb.from("lotes").update({estado:"cosechado", fecha_cierre:fecha}).eq("id", lote_id));
+        if (precio) ops.push({t:"ventas", op:"insert", row:{granja_id:l.granja_id, lote_id, fecha, kg:row.kg, precio_kg_cop:precio, comprador:row.destino}});
+        if ($("#r-final").checked) ops.push({t:"lotes", op:"update", id:lote_id, row:{estado:"cosechado", fecha_cierre:fecha}});
       }
-      await cargarTodo(); toast("Guardado ✓"); vRegistrar(lote_id);
+      await guardar(ops); toast(msgG("Guardado ✓")); vRegistrar(lote_id);
     }catch(e){ b.disabled=false; toast(errText(e)); }
   };
 }
@@ -675,17 +875,17 @@ function vCuentas(){
   </div><button class="btn full" style="margin-top:12px">Guardar venta</button></form>
   ${tablaCV()}`;
   $("#fc").onsubmit = async ev=>{ ev.preventDefault(); const v=num($("#c-val").value); if(!v) return toast("Escriba el valor del gasto");
-    try{ await q(sb.from("costos").insert({granja_id:g.id, lote_id:$("#c-lote").value||null, fecha:$("#c-fecha").value||hoyISO(), categoria:$("#c-cat").value, descripcion:$("#c-desc").value.trim()||null, valor_cop:v})); await cargarTodo(); toast("Gasto guardado"); vCuentas(); }catch(e){ toast(errText(e)); } };
+    try{ await guardar([{t:"costos", op:"insert", row:{granja_id:g.id, lote_id:$("#c-lote").value||null, fecha:$("#c-fecha").value||hoyISO(), categoria:$("#c-cat").value, descripcion:$("#c-desc").value.trim()||null, valor_cop:v}}]); toast(msgG("Gasto guardado")); vCuentas(); }catch(e){ toast(errText(e)); } };
   $("#fv").onsubmit = async ev=>{ ev.preventDefault(); const kg=num($("#v-kg").value), p=num($("#v-pre").value); if(!kg||!p) return toast("Escriba kilos y precio");
-    try{ await q(sb.from("ventas").insert({granja_id:g.id, lote_id:$("#v-lote").value||null, fecha:$("#v-fecha").value||hoyISO(), kg, precio_kg_cop:p, comprador:$("#v-comp").value.trim()||null})); await cargarTodo(); toast("Venta guardada"); vCuentas(); }catch(e){ toast(errText(e)); } };
+    try{ await guardar([{t:"ventas", op:"insert", row:{granja_id:g.id, lote_id:$("#v-lote").value||null, fecha:$("#v-fecha").value||hoyISO(), kg, precio_kg_cop:p, comprador:$("#v-comp").value.trim()||null}}]); toast(msgG("Venta guardada")); vCuentas(); }catch(e){ toast(errText(e)); } };
   wireDel(vCuentas);
 }
 function tablaCV(){
-  const rows = S.costos.map(c=>({id:c.id,t:"costos",fecha:c.fecha,txt:c.categoria+(c.descripcion?" · "+c.descripcion:""),v:-c.valor_cop}))
-    .concat(S.ventas.map(v=>({id:v.id,t:"ventas",fecha:v.fecha,txt:`Venta ${fmt(v.kg,1)} kg × ${cop(v.precio_kg_cop)}${v.comprador?" · "+v.comprador:""}`,v:v.kg*v.precio_kg_cop})))
+  const rows = S.costos.map(c=>({id:c.id,p:c._pend,t:"costos",fecha:c.fecha,txt:c.categoria+(c.descripcion?" · "+c.descripcion:""),v:-c.valor_cop}))
+    .concat(S.ventas.map(v=>({id:v.id,p:v._pend,t:"ventas",fecha:v.fecha,txt:`Venta ${fmt(v.kg,1)} kg × ${cop(v.precio_kg_cop)}${v.comprador?" · "+v.comprador:""}`,v:v.kg*v.precio_kg_cop})))
     .sort((a,b)=>b.fecha.localeCompare(a.fecha)).slice(0,40);
   if(!rows.length) return "";
-  return `<div class="card"><h3>Movimientos</h3><div class="tscroll"><table><thead><tr><th>Fecha</th><th>Detalle</th><th class="r">Valor</th><th></th></tr></thead><tbody>${rows.map(r=>`<tr><td>${fdate(r.fecha)}</td><td style="white-space:normal">${esc(r.txt)}</td><td class="r num" style="color:${r.v<0?"var(--bad)":"var(--ok)"}">${cop(r.v)}</td><td class="r"><button class="del" data-del="${r.t}:${r.id}">Borrar</button></td></tr>`).join("")}</tbody></table></div></div>`;
+  return `<div class="card"><h3>Movimientos</h3><div class="tscroll"><table><thead><tr><th>Fecha</th><th>Detalle</th><th class="r">Valor</th><th></th></tr></thead><tbody>${rows.map(r=>`<tr><td>${fdate(r.fecha)}${r.p?'<span class="pend" title="Falta enviar"></span>':""}</td><td style="white-space:normal">${esc(r.txt)}</td><td class="r num" style="color:${r.v<0?"var(--bad)":"var(--ok)"}">${cop(r.v)}</td><td class="r"><button class="del" data-del="${r.t}:${r.id}">Borrar</button></td></tr>`).join("")}</tbody></table></div></div>`;
 }
 
 // ---------- AUNAP ----------
@@ -743,19 +943,37 @@ function descargarCSV(t){
 }
 
 // ---------- arranque ----------
-async function alEntrar(session){
-  S.user = session ? session.user : null;
-  if (!S.user){ route(); return; }
+// Si ya hay sesión guardada en el celular, la app abre de una vez con los datos guardados (aunque no haya señal)
+// y luego se actualiza por detrás.
+async function alEntrar(user){
+  S.user = user;
+  if (!user){ S.cola=[]; S.fallidos=[]; S.desde=null; pintarRed(); route(); return; }
+  await cargarCola();
+  if (!S.user || S.user.id!==user.id) return;
+  if (await cargarCache()){ route(); pintarRed(); refrescar(); return; }
   view.innerHTML = `<div class="loading">Cargando sus datos…</div>`;
-  try{ await cargarTodo(); }catch(e){ view.innerHTML = `<div class="card stack"><div class="err">${esc(errText(e))}</div><button class="btn" onclick="location.reload()">Intentar de nuevo</button></div>`; return; }
-  route();
+  try{ await cargarTodo(); }
+  catch(e){
+    view.innerHTML = `<div class="card stack"><div class="err">${esTransitorio(e)?"No hay conexión. La primera vez en este celular necesita internet para bajar sus datos; después funciona sin señal.":esc(errText(e))}</div><button class="btn" onclick="location.reload()">Intentar de nuevo</button></div>`;
+    pintarRed(); return;
+  }
+  route(); pintarRed(); sincronizar();
 }
 let ultimo = undefined;
+const u0 = usuarioGuardado();
+if (u0){ ultimo = u0.id; alEntrar(u0); }
 sb.auth.onAuthStateChange((ev, session)=>{
-  const uid = session ? session.user.id : null;
-  if (uid === ultimo) return; ultimo = uid;
-  setTimeout(()=>alEntrar(session), 0);
+  // Sin señal y con la sesión vencida, Supabase avisa "sin sesión" pero la deja guardada: seguimos con ella.
+  const u = session ? session.user : (ev==="SIGNED_OUT" ? null : usuarioGuardado());
+  const uid = u ? u.id : null;
+  if (uid === ultimo){ if (session && ev==="SIGNED_IN") setTimeout(refrescar, 0); return; }
+  ultimo = uid;
+  setTimeout(()=>alEntrar(u), 0);
 });
+if ("serviceWorker" in navigator && (location.protocol==="https:" || location.hostname==="localhost")){
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 })();
 </script>
 </body></html>
